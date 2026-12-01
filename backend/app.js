@@ -18,7 +18,7 @@ function createApp() {
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(express.json({ limit: '100kb' }));
-
+  app.use('/api/mock-selections', require('./routes/mock-selections'));
   app.use(session({
     name: 'sid',
     secret: process.env.SESSION_SECRET,
