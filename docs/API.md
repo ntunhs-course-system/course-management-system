@@ -216,8 +216,6 @@
 
 ## 教室地圖
 
-> ⚠️ 還在 `feature/room-map` 分支，尚未合併。
-
 ### `GET /api/rooms/buildings` 所有大樓
 
 ```json
