@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>學生首頁｜北護課程查詢系統</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="student-page">
+
+    <!-- 頂部導覽列 -->
+    <header class="topbar" role="banner">
+        <div class="topbar-logo">北護課程查詢系統</div>
+
+        <div class="topbar-user">
+            <span class="topbar-semester" id="topbarSemester">115-1 學期</span>
+            <span class="user-name" id="topbarStudentInfo">林○安 (資四三A)</span>
+            <a href="index.html" id="studentLogout">登出</a>
+        </div>
+    </header>
+
+    <!-- 系統主要版面 -->
+    <div class="dashboard">
+
+        <!-- 左側選單 + 即時學分狀態卡 -->
+        <aside class="sidebar">
+            <div>
+                <div class="sidebar-title">學生功能</div>
+
+                <nav class="sidebar-menu" aria-label="學生功能選單">
+                    <button type="button" class="menu-item active" data-target="course-search">
+                        <span>課程查詢</span>
+                    </button>
+
+                    <button type="button" class="menu-item" data-target="course-schedule">
+                        <span>預選課模擬</span>
+                    </button>
+
+                    <button type="button" class="menu-item" data-target="course-compare">
+                        <span>課程比較</span>
+                    </button>
+
+                    <button type="button" class="menu-item" data-target="account">
+                        <span>個人帳號</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- 左側底部即時選課進度小卡 -->
+            <div class="sidebar-status-box" id="sidebarStatusBox">
+                <div class="sidebar-status-header">
+                    <span>模擬預選學分</span>
+                    <strong id="sidebarCreditsText">0 / 25</strong>
+                </div>
+                <div class="sidebar-progress-track">
+                    <div class="sidebar-progress-bar" id="sidebarCreditsBar" style="width: 0%;"></div>
+                </div>
+                <p class="sidebar-status-hint" id="sidebarCreditsHint">
+                    尚差 9 學分達最低門檻
+                </p>
+            </div>
+        </aside>
+
+        <!-- 右側全寬內容區 -->
+        <main class="main-content">
+
+            <!-- 頁面標題 -->
+            <div class="page-heading">
+                <div>
+                    <p class="page-breadcrumb" id="pageBreadcrumb">學生端 / 課程查詢</p>
+                    <h1 id="pageTitle">課程查詢</h1>
+                </div>
+
+                <div class="semester-label" id="currentSemesterBadge">
+                    115-1 學期
+                </div>
+            </div>
+
+            <!-- ========== 1. 課程查詢頁 ========== -->
+            <section id="course-search" class="content-section active">
+
+                <div class="content-card">
+                    <div class="card-heading">
+                        <h2>查詢條件</h2>
+                        <p>依照條件搜尋課程，點擊課程名稱可檢視「課程摘要」、「修課限制」與「教室位置」</p>
+                    </div>
+
+                    <div class="search-grid search-grid-4">
+                        <div class="search-field">
+                            <label for="filterSemester">學期</label>
+                            <select id="filterSemester">
+                                <option value="115-1">115-1</option>
+                                <option value="114-2">114-2</option>
+                                <option value="114-1">114-1</option>
+                            </select>
+                        </div>
+
+                        <div class="search-field">
+                            <label for="filterDepartment">開課系所</label>
+                            <select id="filterDepartment">
+                                <option value="全部系所">全部系所</option>
+                                <option value="資訊管理系">資訊管理系</option>
+                                <option value="生死與健康心理諮商系">生死與健康心理諮商系</option>
+                                <option value="健康事業管理系">健康事業管理系</option>
+                                <option value="護理系">護理系</option>
+                            </select>
+                        </div>
+
+                        <div class="search-field">
+                            <label for="filterGrade">年級</label>
+                            <select id="filterGrade">
+                                <option value="全部年級">全部</option>
+                                <option value="一年級">一年級</option>
+                                <option value="二年級">二年級</option>
+                                <option value="三年級">三年級</option>
+                                <option value="四年級">四年級</option>
+                            </select>
+                        </div>
+
+                        <div class="search-field">
+                            <label for="filterType">必選修</label>
+                            <select id="filterType">
+                                <option value="全部">全部</option>
+                                <option value="必修">必修</option>
+                                <option value="選修">選修</option>
+                            </select>
+                        </div>
+
+                        <div class="search-field">
+                            <label for="filterProgram">部別</label>
+                            <select id="filterProgram">
+                                <option value="全部">全部</option>
+                                <option value="日間部">日間部</option>
+                                <option value="進修部(夜間部)">進修部(夜間部)</option>
+                                <option value="研究所">研究所</option>
+                            </select>
+                        </div>
+
+                        <div class="search-field">
+                            <label for="filterDay">星期</label>
+                            <select id="filterDay">
+                                <option value="全部星期">全部</option>
+                                <option value="星期一">星期一</option>
+                                <option value="星期二">星期二</option>
+                                <option value="星期三">星期三</option>
+                                <option value="星期四">星期四</option>
+                                <option value="星期五">星期五</option>
+                                <option value="星期六">星期六</option>
+                            </select>
+                        </div>
+
+                        <div class="search-field keyword-span-2">
+                            <label for="filterKeyword">關鍵字</label>
+                            <input type="text" id="filterKeyword" placeholder="課名、教師、課號或修課限制">
+                        </div>
+                    </div>
+
+                    <div class="search-actions">
+                        <button type="button" class="primary-button" id="searchCourses">查詢</button>
+                        <button type="button" class="secondary-button" id="clearSearch">清除</button>
+                    </div>
+                </div>
+
+                <!-- 查詢結果 -->
+                <div class="content-card">
+                    <div class="card-heading result-heading">
+                        <div>
+                            <h2>課程列表</h2>
+                            <p id="resultCount" aria-live="polite">查詢結果：共 0 筆</p>
+                        </div>
+                    </div>
+
+                    <div class="table-wrapper">
+                        <table class="course-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 48px;">比較</th>
+                                    <th>課程名稱（點擊看摘要）</th>
+                                    <th>授課教師</th>
+                                    <th>開課班級</th>
+                                    <th>學分</th>
+                                    <th>必選修</th>
+                                    <th>上課時間</th>
+                                    <th>教室</th>
+                                    <th>人數</th>
+                                    <th>修課限制</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="courseTableBody"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- 分頁 -->
+                    <div class="pagination" id="coursePagination">
+                        <span id="paginationInfo">第 1 / 1 頁</span>
+                        <div>
+                            <button type="button" class="secondary-button" id="prevPage">上一頁</button>
+                            <span id="pageButtons"></span>
+                            <button type="button" class="secondary-button" id="nextPage">下一頁</button>
+                        </div>
+                    </div>
+
+                    <!-- 比較清單狀態列 -->
+                    <div class="compare-bar" id="compareBar">
+                        <div class="compare-bar-text" id="compareBarText">
+                            比較清單（0/3）：尚未勾選課程
+                        </div>
+                        <button type="button" class="primary-button" id="startCompare">
+                            開始比較
+                        </button>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- ========== 2. 課程比較 ========== -->
+            <section id="course-compare" class="content-section">
+                <div class="content-card">
+                    <div class="card-heading result-heading">
+                        <div>
+                            <h2>比較清單</h2>
+                            <p id="compareCount">目前選擇 0 / 3 門課程，並自動比對是否與預選課表衝堂</p>
+                        </div>
+                        <div class="search-actions" style="margin-top: 0; padding-top: 0; border-top: none;">
+                            <button type="button" class="secondary-button" id="backToSearch">返回課程查詢</button>
+                            <button type="button" class="secondary-button" id="clearCompare">清空比較</button>
+                        </div>
+                    </div>
+
+                    <div id="compareCourseList" class="table-wrapper">
+                        <p class="empty-result">尚未選擇課程，請返回課程查詢頁勾選課程。</p>
+                    </div>
+                </div>
+            </section>
+
+
+            <!-- ========== 3. 預選課模擬 ========== -->
+            <section id="course-schedule" class="content-section">
+
+                <!-- 頂部精簡統計橫幅 -->
+                <div class="schedule-kpi-bar">
+                    <div class="kpi-metrics">
+                        <div class="kpi-chip">
+                            <span>已選門數</span>
+                            <strong id="selectedCourseCount">0 門</strong>
+                        </div>
+                        <div class="kpi-chip">
+                            <span>必修學分</span>
+                            <strong id="requiredCredits">0</strong>
+                        </div>
+                        <div class="kpi-chip">
+                            <span>選修學分</span>
+                            <strong id="electiveCredits">0</strong>
+                        </div>
+                        <div class="kpi-chip kpi-chip-primary">
+                            <span>總學分（上限 25）</span>
+                            <strong id="totalCredits">0 / 25</strong>
+                        </div>
+                    </div>
+
+                    <div class="credit-alert" id="creditAlertBox" role="status" aria-live="polite" style="margin-bottom: 0; flex: 1;">
+                        ⚠ 學分提醒：目前總學分為 0 學分，低於四技每學期最低應修 9 學分下限。
+                    </div>
+                </div>
+
+                <!-- 衝堂明細提醒框 -->
+                <div class="conflict-detail-box" id="conflictDetailBox" hidden style="margin-bottom: 18px;"></div>
+
+                <!-- 全寬互動式預排課表 -->
+                <div class="content-card">
+                    <div class="card-heading result-heading">
+                        <div>
+                            <h2>互動式預排課表</h2>
+                            <p>點擊課表上的任何課程區塊，即可查看「課程摘要、修課限制、教室地圖」或直接移除預選</p>
+                        </div>
+                        <div class="search-actions" style="margin-top: 0; padding-top: 0; border-top: none;">
+                            <button type="button" class="primary-button" id="saveScheduleBtn">儲存預選</button>
+                            <button type="button" class="secondary-button" id="downloadScheduleBtn">下載課表</button>
+                            <button type="button" class="danger-button" id="clearSchedule">清除全部</button>
+                        </div>
+                    </div>
+
+                    <div class="table-wrapper">
+                        <table class="course-table weekly-schedule interactive-timetable">
+                            <thead>
+                                <tr>
+                                    <th style="width: 72px; text-align: center;">節次</th>
+                                    <th>星期一</th>
+                                    <th>星期二</th>
+                                    <th>星期三</th>
+                                    <th>星期四</th>
+                                    <th>星期五</th>
+                                </tr>
+                            </thead>
+                            <tbody id="weeklyScheduleBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- ========== 4. 個人帳號 ========== -->
+            <section id="account" class="content-section">
+                <div class="account-two-col">
+                    <div>
+                        <div class="content-card">
+                            <div class="card-heading">
+                                <h2>基本資料</h2>
+                                <p>學號、姓名、系所、班級及學制為唯讀資料</p>
+                            </div>
+
+                            <table class="kv-table">
+                                <tbody>
+                                    <tr>
+                                        <th>學號</th>
+                                        <td id="displayStudentId">112460012</td>
+                                    </tr>
+                                    <tr>
+                                        <th>姓名</th>
+                                        <td id="displayName">林○安</td>
+                                    </tr>
+                                    <tr>
+                                        <th>系所</th>
+                                        <td id="displayDepartment">資訊管理系</td>
+                                    </tr>
+                                    <tr>
+                                        <th>班級</th>
+                                        <td id="displayClass">資四三A</td>
+                                    </tr>
+                                    <tr>
+                                        <th>學制</th>
+                                        <td id="displaySystem">四年制大學部</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="content-card">
+                            <div class="card-heading">
+                                <h2>聯絡資料</h2>
+                                <p>可修改個人電子郵件信箱</p>
+                            </div>
+
+                            <form id="editAccountForm" novalidate>
+                                <div class="form-group">
+                                    <label for="editEmail">電子郵件</label>
+                                    <input type="email" id="editEmail" value="112460012@ntunhs.edu.tw" required>
+                                </div>
+                                <div class="form-actions">
+                                    <button type="submit" class="primary-button">儲存</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="content-card">
+                            <div class="card-heading">
+                                <h2>修改密碼</h2>
+                                <p>定期更新密碼有助於保護帳號安全</p>
+                            </div>
+
+                            <form id="changePasswordForm" novalidate>
+                                <div class="form-group">
+                                    <label for="currentPassword">目前密碼</label>
+                                    <input type="password" id="currentPassword" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="newPassword">新密碼</label>
+                                    <input type="password" id="newPassword" required minlength="8" maxlength="20">
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="confirmPassword">確認新密碼</label>
+                                    <input type="password" id="confirmPassword" required minlength="8" maxlength="20">
+                                </div>
+
+                                <p class="field-hint">密碼長度 8-20 碼，需含英文字母及數字。</p>
+
+                                <div class="form-actions" style="margin-top: 14px;">
+                                    <button type="submit" class="primary-button">更新密碼</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+    </div>
+
+    <!-- 課程完整詳情互動彈窗（已移除系統序號，並整合教室樓層與同日課程） -->
+    <div class="modal-overlay" id="courseDetailModal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+                <div>
+                    <span class="detail-modal-meta" id="detailModalSerial">課號：—</span>
+                    <h2 id="detailModalTitle" style="margin-top: 4px;">課程詳細資訊</h2>
+                </div>
+                <button type="button" class="modal-close" data-close-modal="courseDetailModal" aria-label="關閉">&times;</button>
+            </div>
+
+            <div class="modal-body" id="courseDetailBody">
+                <table class="kv-table">
+                    <tbody>
+                        <tr>
+                            <th>學期</th>
+                            <td id="detailSemester">—</td>
+                            <th>開課系所／部別</th>
+                            <td id="detailDeptGrade">—</td>
+                        </tr>
+                        <tr>
+                            <th>開課班級</th>
+                            <td id="detailClass">—</td>
+                            <th>授課教師</th>
+                            <td id="detailTeacher">—</td>
+                        </tr>
+                        <tr>
+                            <th>必選修／學分</th>
+                            <td id="detailTypeCredits">—</td>
+                            <th>時間／教室</th>
+                            <td id="detailTimeRoom">—</td>
+                        </tr>
+                        <tr>
+                            <th>教室位置</th>
+                            <td id="detailBuildingFloor">—</td>
+                            <th>修課人數／衝堂</th>
+                            <td id="detailStudentsConflict">—</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="detail-text-block is-restriction">
+                    <h4>修課限制</h4>
+                    <p id="detailRestriction">無</p>
+                </div>
+
+                <div class="detail-text-block">
+                    <h4>課程摘要</h4>
+                    <p id="detailSummary">暫無課程摘要</p>
+                </div>
+
+                <div class="detail-text-block" id="detailSameDayBlock">
+                    <h4 id="detailSameDayTitle">同日課程</h4>
+                    <div class="table-wrapper" style="margin-top: 8px; background: #fff;">
+                        <table class="course-table">
+                            <thead>
+                                <tr>
+                                    <th>節次</th>
+                                    <th>課程</th>
+                                    <th>教室</th>
+                                </tr>
+                            </thead>
+                            <tbody id="detailSameDayBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="secondary-button" id="detailMapBtn">查看校本部地圖</button>
+                <button type="button" class="secondary-button" id="detailCompareBtn">加入課程比較</button>
+                <button type="button" class="primary-button" id="detailToggleScheduleBtn">加入預選清單</button>
+                <button type="button" class="secondary-button" data-close-modal="courseDetailModal">關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 教室位置懸浮視窗 -->
+    <div class="modal-overlay" id="classroomModal" role="dialog" aria-modal="true" aria-labelledby="classroomModalTitle">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+                <div>
+                    <h2 id="classroomModalTitle">教室位置資訊</h2>
+                    <p id="classroomSubtitle" style="margin: 2px 0 0; font-size: 13px; color: var(--color-text-secondary);">
+                        檢視課程上課地點、校本部大樓位置及同日預選課程
+                    </p>
+                </div>
+                <button type="button" class="modal-close" data-close-modal="classroomModal" aria-label="關閉">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="classroom-layout">
+                    <div class="classroom-info-col">
+                        <h3 class="sub-section-title">課程資料</h3>
+                        <table class="kv-table" id="classroomCourseTable">
+                            <tbody>
+                                <tr><th>課程名稱</th><td id="locCourseName">—</td></tr>
+                                <tr><th>開課班級</th><td id="locClassName">—</td></tr>
+                                <tr><th>授課教師</th><td id="locTeacher">—</td></tr>
+                                <tr><th>上課時間</th><td id="locTime">—</td></tr>
+                                <tr><th>教室</th><td id="locRoomCode">—</td></tr>
+                                <tr><th>位置</th><td id="locBuildingFloor">—</td></tr>
+                            </tbody>
+                        </table>
+
+                        <h3 class="sub-section-title" id="sameDayTitle" style="margin-top: 20px;">同日課程</h3>
+                        <div class="table-wrapper">
+                            <table class="course-table">
+                                <thead>
+                                    <tr>
+                                        <th>節次</th>
+                                        <th>課程</th>
+                                        <th>教室</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sameDayCoursesBody">
+                                    <tr><td colspan="3" class="empty-result">同日無其他預選課程</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="classroom-map-col">
+                        <div class="map-header-row">
+                            <h3 class="sub-section-title" style="margin: 0;">校本部地圖</h3>
+                            <span class="map-highlight-badge" id="mapHighlightBadge">F601 學思樓 6F</span>
+                        </div>
+
+                        <div class="campus-map-box">
+                            <svg viewBox="0 0 640 340" class="campus-svg" role="img" aria-label="國立臺北護理健康大學校本部地圖">
+                                <rect x="0" y="0" width="640" height="340" rx="10" fill="#f3f7ec" />
+                                <path d="M 35 120 Q 140 40 380 45 L 590 70 L 560 265 Q 350 285 45 255 Z" fill="#e6eed8" stroke="#cbd5c0" stroke-width="3" />
+                                <rect x="235" y="135" width="70" height="105" rx="35" fill="#d9e8c5" stroke="#9ab87a" stroke-width="2" />
+                                <text x="270" y="192" text-anchor="middle" font-size="11" fill="#5c7544">運動場</text>
+
+                                <g class="map-building" data-building="B">
+                                    <rect x="445" y="62" width="76" height="34" rx="6" fill="#74a857" />
+                                    <text x="483" y="83" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">1 親仁樓(B)</text>
+                                </g>
+                                <g class="map-building" data-building="ADMIN">
+                                    <rect x="415" y="132" width="64" height="36" rx="6" fill="#74a857" />
+                                    <text x="447" y="154" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">2 行政大樓</text>
+                                </g>
+                                <g class="map-building" data-building="S">
+                                    <rect x="435" y="196" width="76" height="34" rx="6" fill="#74a857" />
+                                    <text x="473" y="217" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">3 科技大樓(S)</text>
+                                </g>
+                                <g class="map-building" data-building="LIB">
+                                    <rect x="332" y="152" width="56" height="34" rx="6" fill="#74a857" />
+                                    <text x="360" y="173" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">4 圖書館</text>
+                                </g>
+                                <g class="map-building" data-building="G">
+                                    <rect x="342" y="88" width="78" height="34" rx="6" fill="#74a857" />
+                                    <text x="381" y="109" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">5 教學大樓(G)</text>
+                                </g>
+                                <g class="map-building" data-building="F">
+                                    <rect x="225" y="62" width="94" height="42" rx="6" fill="#74a857" />
+                                    <text x="272" y="87" text-anchor="middle" font-size="12" fill="#fff" font-weight="700">6 學思樓(F)</text>
+                                </g>
+                                <g class="map-building" data-building="GYM">
+                                    <rect x="148" y="88" width="58" height="32" rx="6" fill="#74a857" />
+                                    <text x="177" y="108" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">7 體育館</text>
+                                </g>
+                                <g class="map-building" data-building="M">
+                                    <rect x="148" y="128" width="58" height="30" rx="6" fill="#74a857" />
+                                    <text x="177" y="147" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">8 明倫館</text>
+                                </g>
+                                <g class="map-building" data-building="D1">
+                                    <rect x="135" y="172" width="72" height="28" rx="6" fill="#74a857" />
+                                    <text x="171" y="190" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">9 蕙質樓</text>
+                                </g>
+                                <g class="map-building" data-building="CAFE">
+                                    <rect x="75" y="112" width="60" height="30" rx="6" fill="#74a857" />
+                                    <text x="105" y="131" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">10 學生餐廳</text>
+                                </g>
+                                <g class="map-building" data-building="D2">
+                                    <rect x="135" y="208" width="72" height="28" rx="6" fill="#74a857" />
+                                    <text x="171" y="226" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">11 蘭心樓</text>
+                                </g>
+                                <g class="map-building" data-building="D3">
+                                    <rect x="65" y="208" width="62" height="28" rx="6" fill="#74a857" />
+                                    <text x="96" y="226" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">12 爾雅樓</text>
+                                </g>
+                                <g class="map-building" data-building="SPA">
+                                    <rect x="65" y="156" width="62" height="36" rx="6" fill="#74a857" />
+                                    <text x="96" y="178" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">13 水療中心</text>
+                                </g>
+                                <g class="map-building" data-building="N">
+                                    <rect x="332" y="204" width="78" height="34" rx="6" fill="#74a857" />
+                                    <text x="371" y="225" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">14 護理館(N)</text>
+                                </g>
+
+                                <ellipse id="mapTargetRing" cx="272" cy="83" rx="62" ry="32" fill="none" stroke="#dc2626" stroke-width="4" />
+                            </svg>
+                        </div>
+
+                        <div class="building-legend">
+                            <span>1 親仁樓 (B)</span>
+                            <span>2 行政大樓</span>
+                            <span>3 科技大樓 (S)</span>
+                            <span>4 圖書館</span>
+                            <span>5 教學大樓 (G)</span>
+                            <span>6 學思樓 (F)</span>
+                            <span>7 體育館</span>
+                            <span>8 明倫館</span>
+                            <span>9 宿舍-蕙質樓</span>
+                            <span>10 學生餐廳</span>
+                            <span>11 宿舍-蘭心樓</span>
+                            <span>12 宿舍-爾雅樓</span>
+                            <span>13 水療中心</span>
+                            <span>14 護理館 (N)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="primary-button" data-close-modal="classroomModal">關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="appToast" role="status" aria-live="polite"></div>
+
+    <script src="js/api.js"></script>
+    <script src="js/script.js"></script>
+
+</body>
+</html>
