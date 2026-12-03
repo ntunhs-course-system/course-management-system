@@ -41,6 +41,7 @@ function createApp() {
   app.use('/api/courses', loginRequired, require('./routes/courses'));
   app.use('/api/rooms', loginRequired, require('./routes/rooms'));
   app.use('/api/admin/users', loginRequired, adminOnly, require('./routes/admin-users'));
+  app.use('/api/admin/courses', loginRequired, adminOnly, require('./routes/admin-courses'));
 
   app.use('/api', (req, res) => sendError(res, 404, 'API_NOT_FOUND'));
 

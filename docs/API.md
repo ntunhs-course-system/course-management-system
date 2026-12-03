@@ -200,8 +200,6 @@
 
 ### `GET /api/courses/compare?ids=A,B,C` 課程比較
 
-> ⚠️ 還在 `feature/course-compare` 分支，尚未合併。
-
 - 一次比較 1～5 門課，用逗號隔開。
 - 照傳入的順序回傳，重複的 id 只算一次。
 - 每門課的欄位跟 `/api/courses/:id` 一樣。
@@ -217,8 +215,6 @@
 ---
 
 ## 教室地圖
-
-> ⚠️ 還在 `feature/room-map` 分支，尚未合併。
 
 ### `GET /api/rooms/buildings` 所有大樓
 
@@ -326,8 +322,68 @@
 
 ---
 
-## 還沒做的 API
+## 管理者：課程管理
 
-- 管理者：課程新增、修改、刪除
+**只有 `role` 是 `admin` 的人能用**，沒登入回 401，學生回 403 `FORBIDDEN`。
 
-完成後會再更新這份文件。
+異動會記在 app.db，資料組重建課程資料庫之後會自動套回去，不會不見。
+
+**可以設定的欄位**
+
+| 欄位 | 格式 | 新增時必填 |
+|---|---|---|
+| `name` | 文字 | ✔ |
+| `semester` | 文字，例如 `115-1` | ✔ |
+| `department` | 文字 | ✔ |
+| `credits` | 非負整數 | ✔ |
+| `course_type` | `必修` 或 `選修` | ✔ |
+| `course_no`、`division`、`class_name`、`teachers` | 文字 | |
+| `grade`、`enrolled` | 非負整數 | |
+| `time_text` | 例如 `二 3-4、四 1`，節次最多到 14 | |
+| `classroom` | 例如 `F601、G209` | |
+| `summary`、`restriction` | 文字，最多 2000 字 | |
+
+- 其他文字欄位最多 200 字。
+- 傳了不在表裡的欄位（包括 `id`）回 400 `VALIDATION_ERROR`。
+- 沒有必填的欄位傳空字串或 `null` 會清空。
+
+### `POST /api/admin/courses` 新增課程
+
+```json
+{
+  "name": "測試新課程",
+  "semester": "115-1",
+  "department": "資訊管理系",
+  "credits": 2,
+  "course_type": "選修",
+  "time_text": "二 3-4、四 1",
+  "classroom": "F601、G209"
+}
+```
+
+- 成功回 **201** 和新課程的完整資料，格式跟 `GET /api/courses/:id` 一樣。
+- 新課程的 `id` 是 `A` 開頭，例如 `A00001`。
+
+### `PATCH /api/admin/courses/:id` 修改課程
+
+```json
+{ "classroom": "G209", "time_text": "五 6-7" }
+```
+
+- 只改有傳的欄位，至少要傳一個。
+- 改 `time_text` 時 `timeslots` 會一起更新。
+- 回傳修改後的完整資料。
+
+### `DELETE /api/admin/courses/:id` 刪除課程
+
+```json
+{ "deleted": "10674857", "removed_from_wishlists": 3 }
+```
+
+- 會一起從所有學生的預選清單拿掉，`removed_from_wishlists` 是拿掉了幾筆。
+- 刪過的課再刪一次回 404。
+
+**這三支 API 共同的規則**
+
+- `:id` 格式錯誤回 400，找不到課程回 404 `NOT_FOUND`。
+- 欄位格式錯誤回 400 `VALIDATION_ERROR`，`message` 會說哪裡錯，可以直接顯示。
