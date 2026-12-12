@@ -65,9 +65,11 @@ router.get('/', (req, res) => {
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
   const { total } = courseDb.prepare(`SELECT COUNT(*) AS total FROM courses c ${whereSql}`).get(...params);
+  // 列表也回傳 restriction，讓學生端表格能顯示真實修課限制（不必再逐筆打 detail）
   const items = courseDb.prepare(
     `SELECT c.id, c.course_no, c.name, c.department, c.class_name, c.teachers,
-            c.credits, c.course_type, c.time_text, c.classroom, c.enrolled
+            c.credits, c.course_type, c.time_text, c.classroom, c.enrolled,
+            c.restriction, c.division, c.grade, c.semester
        FROM courses c ${whereSql}
       ORDER BY c.department, c.class_name, c.name, c.id
       LIMIT ? OFFSET ?`
