@@ -1,6 +1,6 @@
 # 後端（Express）
 
-API 說明請看 [docs/API.md](../docs/API.md)。
+API 說明請看 [docs/API.md](../docs/API.md)。完整啟動步驟與前端說明見專案根目錄 [README.md](../README.md)。
 
 ## 需求
 
@@ -16,7 +16,7 @@ cd backend
 npm install
 cp .env.example .env             # 填 SESSION_SECRET 和測試帳號密碼
 npm run seed:users               # 建立測試帳號，已存在的帳號不會被改
-npm run dev                      # http://localhost:3000
+npm run dev                      # http://localhost:3000（同時提供 frontend/ 的網頁）
 ```
 
 `.env` 的 `COURSE_DB_PATH`、`APP_DB_PATH` 不用填，會自動用 `database/courses.db` 和 `backend/data/app.db`。

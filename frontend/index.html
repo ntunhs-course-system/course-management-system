@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系統登入｜北護課程查詢系統</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <header class="site-header" role="banner">
+        <div class="header-logo">國立臺北護理健康大學｜課程查詢與預選模擬系統</div>
+    </header>
+
+    <main class="login-container">
+        <div class="login-card">
+            <div class="login-title">
+                <h1>北護課程查詢系統</h1>
+                <p>請輸入學號／教職員代號與密碼登入</p>
+            </div>
+
+            <form id="loginForm" novalidate>
+                <div class="form-group">
+                    <label for="account">帳號</label>
+                    <input type="text" id="account" placeholder="學生學號（如 112460012）或管理員帳號（如 admin01）" autocomplete="username" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">密碼</label>
+                    <input type="password" id="password" placeholder="請輸入密碼（預設 user1234 / admin1234）" autocomplete="current-password" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="captcha">驗證碼</label>
+                    <div class="captcha-row">
+                        <input type="text" id="captcha" maxlength="4" inputmode="numeric" placeholder="請輸入右側 4 碼數字" required>
+                        <div class="captcha-code" id="captchaCode" aria-label="驗證碼">0000</div>
+                        <button type="button" class="refresh-button" id="refreshCaptcha" title="重新產生驗證碼" aria-label="重新產生驗證碼">↻</button>
+                    </div>
+                </div>
+
+                <div class="login-options">
+                    <label class="remember-account">
+                        <input type="checkbox" id="rememberAccount">
+                        <span>記住帳號</span>
+                    </label>
+                    <a href="#" id="forgotPassword">忘記密碼？</a>
+                </div>
+
+                <button type="submit" class="login-button">登入系統</button>
+                <p class="login-message" id="loginMessage" role="alert" aria-live="polite"></p>
+            </form>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        © 2026 國立臺北護理健康大學 教務處課務組
+    </footer>
+
+    <!-- 忘記密碼重設 Modal -->
+    <div class="modal-overlay" id="forgotPasswordModal" role="dialog" aria-modal="true" aria-labelledby="fpModalTitle">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-header">
+                <h2 id="fpModalTitle">忘記密碼／重設密碼</h2>
+                <button type="button" class="modal-close" data-close-modal="forgotPasswordModal" aria-label="關閉">&times;</button>
+            </div>
+            <form id="forgotPasswordForm" novalidate>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="fpAccount">帳號 <span class="required-mark">*</span></label>
+                        <input type="text" id="fpAccount" required placeholder="請輸入學號或教職員代號">
+                    </div>
+                    <div class="form-group">
+                        <label for="fpEmail">註冊電子郵件 <span class="required-mark">*</span></label>
+                        <input type="email" id="fpEmail" required placeholder="請輸入系統登記之信箱">
+                    </div>
+                    <div class="form-group">
+                        <label for="fpNewPassword">新密碼 <span class="required-mark">*</span></label>
+                        <input type="password" id="fpNewPassword" required minlength="8" maxlength="20" placeholder="8-20 碼，含英文與數字">
+                    </div>
+                    <div class="form-group">
+                        <label for="fpConfirmPassword">確認新密碼 <span class="required-mark">*</span></label>
+                        <input type="password" id="fpConfirmPassword" required minlength="8" maxlength="20" placeholder="再次輸入新密碼">
+                    </div>
+                    <p class="login-message" id="fpMessage" role="alert"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="secondary-button" data-close-modal="forgotPasswordModal">取消</button>
+                    <button type="submit" class="primary-button">確認重設</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="toast" id="appToast" role="status" aria-live="polite"></div>
+
+    <script src="js/api.js"></script>
+    <script src="js/script.js"></script>
+</body>
+</html>

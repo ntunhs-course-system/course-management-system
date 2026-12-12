@@ -387,3 +387,43 @@
 
 - `:id` 格式錯誤回 400，找不到課程回 404 `NOT_FOUND`。
 - 欄位格式錯誤回 400 `VALIDATION_ERROR`，`message` 會說哪裡錯，可以直接顯示。
+
+
+---
+
+## 學生預選清單（wishlist）
+
+**需要先登入**。操作的一律是「目前登入的使用者」自己的清單。
+
+### `GET /api/wishlist` 取得預選清單
+
+```json
+{
+  "items": [ { "id": "10674857", "name": "...", "timeslots": [], "has_conflict": false } ],
+  "conflicts": [
+    { "course_a": "10674857", "course_b": "10674899", "weekday": 2, "from_period": 3, "to_period": 4 }
+  ],
+  "credits": { "required": 2, "elective": 3, "total": 5, "in_range": false }
+}
+```
+
+- `has_conflict`：這門課是否與清單中其他課衝堂。
+- `credits.in_range`：總學分是否在 9～25 之間。
+
+### `POST /api/wishlist` 加入預選
+
+```json
+{ "course_id": "10674857" }
+```
+
+成功回傳 `added`（true = 新加入，false = 原本就在）以及完整的 summary（同 GET）。
+
+### `DELETE /api/wishlist/:courseId` 移除一門
+
+回傳 `removed` 與完整 summary。
+
+### `DELETE /api/wishlist` 清空自己的清單
+
+```json
+{ "ok": true, "removed": 3 }
+```
