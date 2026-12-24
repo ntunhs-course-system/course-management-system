@@ -1,389 +1,211 @@
-# 後端 API 說明（給前端）
+# 後端 API 說明
 
 ## 基本規則
 
 - 所有 API 都在 `/api` 底下，資料格式是 JSON。
-- 登入用 cookie（`sid`），瀏覽器會自動帶。用 `fetch` 時要加 `credentials: 'include'`：
-
-  ```js
-  fetch('/api/auth/me', { credentials: 'include' })
-  ```
-
-- 除了 `health`、`login`、`logout`，**其他 API 都要先登入**，沒登入會回 401。
-- 登入狀態 2 小時後過期。
+- 登入用 cookie（`sid`）。前端與 API 由同一個伺服器提供，瀏覽器會自動帶 cookie。
+- 除了 `GET /api/health`、`POST /api/auth/login`、`POST /api/auth/logout`，**其他 API 都要先登入**。
+- 登入狀態 2 小時沒有任何請求就會逾時（有操作會自動延長）。
+- 前端統一透過 `frontend/js/api.js` 呼叫，回傳的欄位名稱與本文件相同。
 
 ## 錯誤格式
-
-所有錯誤都長這樣：
 
 ```json
 { "error": { "code": "INVALID_CREDENTIALS", "message": "帳號或密碼錯誤" } }
 ```
 
-**請用 `code` 判斷要做什麼，`message` 只拿來顯示給使用者看。** `message` 的文字之後可能會改，`code` 不會改。
+**請用 `code` 判斷，`message` 只拿來顯示。**
 
-| HTTP 狀態碼 | code | 意思 | 前端建議 |
-|---|---|---|---|
-| 400 | `VALIDATION_ERROR` | 參數格式錯誤 | 顯示 `message` |
-| 400 | `INVALID_JSON` | 送出的 JSON 格式壞掉 | 檢查程式 |
-| 400 | `WRONG_PASSWORD` | 變更密碼時，目前的密碼打錯 | 顯示在「目前的密碼」欄位 |
-| 400 | `WEAK_PASSWORD` | 新密碼太短，或跟目前的密碼一樣 | 顯示在「新密碼」欄位 |
-| 400 | `CANNOT_MODIFY_SELF` | 管理者想停用自己或重設自己的密碼 | 顯示 `message` |
-| 401 | `INVALID_CREDENTIALS` | 帳號或密碼錯誤 | 顯示在登入表單 |
-| 401 | `NOT_LOGGED_IN` | 沒登入 | 跳到登入頁 |
-| 401 | `SESSION_EXPIRED` | 登入已逾時 | 提示「登入已逾時」，再跳到登入頁 |
-| 401 | `ACCOUNT_DISABLED` | 帳號被管理者停用 | 提示後跳到登入頁 |
-| 403 | `FORBIDDEN` | 沒有權限（例如學生打管理者 API） | 顯示沒有權限 |
-| 404 | `NOT_FOUND` | 找不到資料 | 顯示找不到 |
-| 404 | `API_NOT_FOUND` | 網址打錯 | 檢查程式 |
-| 409 | `USERNAME_TAKEN` | 新增帳號時，帳號已經有人用（不分大小寫） | 顯示在「帳號」欄位 |
-| 413 | `PAYLOAD_TOO_LARGE` | 送出的資料太大 | 檢查程式 |
-| 429 | `ACCOUNT_LOCKED` | 同一個帳號登入失敗太多次 | 用 `retry_after` 顯示倒數 |
-| 429 | `TOO_MANY_REQUESTS` | 同一個 IP 登入失敗太多次，或變更密碼時目前的密碼錯太多次 | 用 `retry_after` 顯示倒數 |
-| 500 | `INTERNAL_ERROR` | 伺服器錯誤 | 顯示「系統錯誤，請稍後再試」 |
-
-429 會多一個 `retry_after` 欄位，代表還要等幾秒：
-
-```json
-{ "error": { "code": "ACCOUNT_LOCKED", "message": "嘗試次數過多，請稍後再試", "retry_after": 842 } }
-```
-
----
-
-## 登入
-
-### `POST /api/auth/login` 登入
-
-```json
-{ "username": "student", "password": "your-password" }
-```
-
-- 帳號最多 50 字，密碼最多 72 bytes（中文一個字算 3 bytes），超過回 400。
-- 帳號不存在、密碼錯誤、帳號被停用，都回 `INVALID_CREDENTIALS`。
-- 同一個帳號 15 分鐘內失敗 5 次，會被鎖 15 分鐘（`ACCOUNT_LOCKED`）。
-
-成功：
-
-```json
-{
-  "ok": true,
-  "user": { "id": 2, "username": "student", "role": "student", "must_change_password": false }
-}
-```
-
-- `role`：`"student"` 或 `"admin"`
-- `must_change_password` 為 `true` 時，請導到變更密碼頁（`PUT /api/auth/password`）
-
-### `POST /api/auth/logout` 登出
-
-不用帶 body。回傳 `{ "ok": true }`。
-
-### `GET /api/auth/me` 目前登入的使用者
-
-```json
-{ "id": 2, "username": "student", "role": "student", "must_change_password": false }
-```
-
-可以在頁面載入時呼叫，判斷使用者有沒有登入：回 200 是已登入，回 401 是沒登入。
-
-### `PUT /api/auth/password` 變更自己的密碼
-
-```json
-{ "current_password": "old-password", "new_password": "new-password" }
-```
-
-- 只能改目前登入的人自己的密碼，body 裡帶別人的 id 或帳號都沒有用。
-- 新密碼至少 8 個字（中文一個字算 1 個字）、最多 72 bytes，而且不能跟目前的密碼一樣，不符合回 `WEAK_PASSWORD`。
-- 目前的密碼打錯回 `WRONG_PASSWORD`（是 400，不是 401，不用跳登入頁）。
-- 目前的密碼 15 分鐘內錯 5 次會被擋 15 分鐘（`TOO_MANY_REQUESTS`，有 `retry_after`）。格式錯誤不算次數。
-
-成功回傳 `{ "ok": true }`，並且：
-
-- 這個瀏覽器保持登入（後端會換一個新的 cookie，瀏覽器會自動更新，前端不用處理）。
-- **同一個帳號在其他裝置、其他瀏覽器的登入會被登出。**
-- `must_change_password` 會變成 `false`，可以把使用者導回首頁。
-
----
-
-## 課程
-
-### `GET /api/courses/semesters` 學期清單
-
-新的學期排在前面，可以拿來做學期下拉選單，第一個當預設值。
-
-```json
-["115-1"]
-```
-
-### `GET /api/courses/departments?semester=115-1` 系所清單
-
-`semester` 一定要帶。
-
-```json
-["生死與健康心理諮商系", "資訊管理系", "..."]
-```
-
-### `GET /api/courses` 查詢課程
-
-| 參數 | 必填 | 說明 |
+| HTTP | code | 意思 |
 |---|---|---|
-| `semester` | ✓ | 學期，例如 `115-1` |
-| `keyword` | | 搜尋課名、老師、課號 |
-| `department` | | 系所，用 `/departments` 回傳的值 |
-| `course_type` | | `必修` 或 `選修` |
-| `grade` | | 年級 1～7 |
-| `division` | | 學制，例如 `日間部` |
-| `weekday` | | 星期幾上課，1～7（1 是星期一） |
-| `page` | | 第幾頁，預設 1 |
-| `page_size` | | 一頁幾筆，預設 10，最多 50 |
-
-範例：`/api/courses?semester=115-1&keyword=統計&weekday=2&page=1&page_size=10`
-
-中文參數要用 `encodeURIComponent` 或 `URLSearchParams` 轉碼。
-
-```json
-{
-  "total": 37,
-  "page": 1,
-  "page_size": 10,
-  "items": [
-    {
-      "id": "10674857",
-      "course_no": "1151331401078012A0",
-      "name": "人文與社會科學統計",
-      "department": "生死與健康心理諮商系",
-      "class_name": "生四二A",
-      "teachers": "陳伯瑋",
-      "credits": 2,
-      "course_type": "必修",
-      "time_text": "二 3-4",
-      "classroom": "F602",
-      "enrolled": 60
-    }
-  ]
-}
-```
-
-總頁數可以用 `Math.ceil(total / page_size)` 算。
-
-### `GET /api/courses/:id` 單一課程
-
-除了查詢結果裡的欄位，還多了課程大綱、修課限制和上課時段：
-
-```json
-{
-  "id": "10674857",
-  "course_no": "1151331401078012A0",
-  "name": "人文與社會科學統計",
-  "semester": "115-1",
-  "department": "生死與健康心理諮商系",
-  "division": "日間部",
-  "grade": 2,
-  "class_name": "生四二A",
-  "teachers": "陳伯瑋",
-  "credits": 2,
-  "course_type": "必修",
-  "time_text": "二 3-4",
-  "classroom": "F602",
-  "enrolled": 60,
-  "summary": "介紹統計學的各項基本概念……",
-  "restriction": "本系四技一般生二年級以上、程式設計課程",
-  "timeslots": [
-    { "weekday": 2, "start_period": 3, "end_period": 4 }
-  ]
-}
-```
-
-- `timeslots` 是拆好的上課時間，畫課表時用這個，不要自己解析 `time_text`。
-- 一門課可能有好幾個時段，也可能完全沒有（例如實習課），沒有時是空陣列。
-- 找不到課程回 404 `NOT_FOUND`。
-
-### `GET /api/courses/compare?ids=A,B,C` 課程比較
-
-- 一次比較 1～5 門課，用逗號隔開。
-- 照傳入的順序回傳，重複的 id 只算一次。
-- 每門課的欄位跟 `/api/courses/:id` 一樣。
-- 找不到的 id 放在 `not_found`，不會讓整個請求失敗。
-
-```json
-{
-  "items": [ { "id": "10674857", "name": "人文與社會科學統計", "...": "...", "timeslots": [] } ],
-  "not_found": ["nope123"]
-}
-```
+| 400 | `VALIDATION_ERROR` | 參數或欄位格式錯誤（`message` 會說明哪裡錯） |
+| 400 | `INVALID_JSON` | 送出的 JSON 格式壞掉 |
+| 400 | `WRONG_PASSWORD` | 變更密碼時，目前的密碼打錯 |
+| 400 | `WEAK_PASSWORD` | 新密碼不符合規定（至少 8 字、需含英文與數字、不能和舊的一樣） |
+| 400 | `CANNOT_MODIFY_SELF` | 管理者想停用自己、把自己改成學生或重設自己的密碼 |
+| 401 | `INVALID_CREDENTIALS` | 帳號或密碼錯誤（帳號不存在、停用也回這個） |
+| 401 | `NOT_LOGGED_IN` / `SESSION_EXPIRED` / `ACCOUNT_DISABLED` | 沒登入 / 逾時 / 被停用（前端會自動跳回登入頁） |
+| 403 | `FORBIDDEN` | 沒有權限（例如學生呼叫管理者 API） |
+| 404 | `NOT_FOUND` / `API_NOT_FOUND` | 找不到資料 / 找不到這個 API |
+| 409 | `USERNAME_TAKEN` | 帳號已存在（不分大小寫） |
+| 413 | `PAYLOAD_TOO_LARGE` | 傳送的資料太大 |
+| 429 | `ACCOUNT_LOCKED` / `TOO_MANY_REQUESTS` | 嘗試次數過多，回應多一個 `retry_after`（秒） |
+| 500 | `INTERNAL_ERROR` | 伺服器錯誤 |
 
 ---
 
-## 教室地圖
+## 登入與個人帳號 `/api/auth`
 
-### `GET /api/rooms/buildings` 所有大樓
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| POST | `/login` | body `{ username, password }` → `{ ok, user }` |
+| POST | `/logout` | 登出 |
+| GET | `/me` | 目前登入的使用者 |
+| PUT | `/password` | body `{ current_password, new_password }`，成功後其他裝置會被登出 |
+| PUT | `/profile` | body `{ email }`，修改自己的電子郵件（空字串＝清除） |
 
-```json
-[
-  { "id": 6, "name": "學思樓", "room_prefix": "F", "map_x": 43.5, "map_y": 36.5 }
-]
-```
-
-`map_x`、`map_y` 是大樓在地圖上的位置（看起來是 0～100 的百分比，詳細請跟資料組確認）。
-
-### `GET /api/rooms?codes=F602、I303` 一次查多間教室
-
-- 最多 10 間，可以用 `、` `,` `，` `;` `；` `/` 分隔。
-- 可以直接把課程的 `classroom` 欄位丟進來。
+使用者物件（`user`）：
 
 ```json
 {
-  "items": [
-    {
-      "code": "F602", "room_type": "room", "floor": 6,
-      "building_id": 6, "building_name": "學思樓", "map_x": 43.5, "map_y": 36.5,
-      "has_location": true
-    }
-  ]
+  "id": 2, "username": "student", "role": "student", "is_active": true,
+  "must_change_password": false, "display_name": "林○安", "department": "資訊管理系",
+  "email": null, "created_at": "2026-12-18 03:31:57", "last_login_at": "2026-12-18 03:32:00"
 }
 ```
 
-`room_type` 是 `room`（一般教室）或 `special`（特殊教室）。
-
-**查不到位置的教室也會回傳**，只是 `has_location` 是 `false`、位置欄位是 `null`。這種教室只要顯示文字就好，不要標在地圖上。
-
-### `GET /api/rooms/:code` 單一教室
-
-欄位跟上面一樣。找不到這間教室回 404 `NOT_FOUND`。
+- 同一個帳號 15 分鐘內登入失敗 5 次會被鎖（`ACCOUNT_LOCKED`），登入成功不算次數。
+- `must_change_password = true`：管理者新增的帳號或重設過密碼，前端會要求先改密碼。
 
 ---
 
-## 管理者：帳號管理
+## 課程 `/api/courses`
 
-**只有 `role` 是 `admin` 的人能用**，沒登入回 401，學生回 403 `FORBIDDEN`。
+### `GET /api/courses/filters?semester=115-1`
 
-帳號資料長這樣（不會回傳密碼）：
+查詢條件的下拉選單選項。不給 `semester` 時以最新學期為準。
 
 ```json
 {
-  "id": 3,
-  "username": "stu1",
-  "role": "student",
-  "is_active": true,
-  "must_change_password": false,
-  "created_at": "2026-11-27 08:30:00"
+  "semesters": ["115-1"], "semester": "115-1",
+  "departments": ["資訊管理系", "..."], "divisions": ["日間部", "進修部(夜間部)"],
+  "categories": ["專業必修(系所)", "專業選修(系所)", "通識必修(通識)", "通識選修(通識)"],
+  "grades": [1, 2, 3, 4], "max_period": 14
 }
 ```
 
-`created_at` 是台灣時間（`YYYY-MM-DD HH:MM:SS`），可以直接顯示。
+### `GET /api/courses?semester=115-1&...`
 
-### `GET /api/admin/users` 帳號清單
+除了學期與關鍵字，**每個條件都可以多選**，用逗號分隔（例如 `department=資訊管理系,護理系&grade=1,2`）。
+同一個條件內是「或」，不同條件之間是「且」。
 
 | 參數 | 說明 |
 |---|---|
-| `role` | `student` 或 `admin`，不給就全部 |
-| `is_active` | `true` 或 `false`，不給就全部 |
-| `keyword` | 帳號包含這段文字 |
-| `page` | 第幾頁，預設 1 |
-| `page_size` | 每頁幾筆，預設 20，最多 100 |
+| `semester` | **必填**，例如 `115-1` |
+| `department` | 開課系所（完整名稱），可多選 |
+| `grade` | 年級 1～7，可多選 |
+| `category` | 課別，例如 `通識選修(通識)`，可多選 |
+| `division` | 部別，可多選 |
+| `weekday` | 星期 1～7（1＝星期一），可多選 |
+| `period` | 節次 1～14，可多選；和 `weekday` 一起用＝「選的那幾天、那幾節有上課」（同一個時段） |
+| `keyword` | 比對課名（中英）、教師、課號、班級、教室 |
+| `page`、`page_size` | 分頁，`page_size` 預設 10、最多 100 |
 
-回傳 `{ "total": 3, "page": 1, "page_size": 20, "items": [帳號, ...] }`，依 `id` 排序。
-
-### `POST /api/admin/users` 新增帳號
-
-```json
-{ "username": "stu3", "password": "first-password", "role": "student" }
-```
-
-- 帳號只能用英文、數字和 `.` `_` `-`，最多 50 字，前後空白會自動去掉。
-- 帳號已經存在回 409 `USERNAME_TAKEN`，**不分大小寫**（有 `stu1` 就不能再建 `STU1`）。
-- 密碼規則跟變更密碼一樣：至少 8 個字、最多 72 bytes。
-- 成功回 **201** 和新的帳號資料。新帳號的 `must_change_password` 是 `true`，第一次登入會被要求改密碼。
-
-### `PATCH /api/admin/users/:id` 停用／啟用帳號
-
-```json
-{ "is_active": false }
-```
-
-- `is_active` 一定要是 `true` 或 `false`（布林值，不是字串）。
-- 停用後，這個人在所有裝置**馬上被登出**，也不能再登入。
-- 回傳更新後的帳號資料。
-
-### `POST /api/admin/users/:id/reset-password` 重設密碼
-
-```json
-{ "new_password": "temp-password" }
-```
-
-- 給忘記密碼的人一個臨時密碼，規則跟變更密碼一樣。
-- 重設後，這個人在所有裝置被登出，下次登入 `must_change_password` 是 `true`。
-- 成功回傳 `{ "ok": true }`。
-
-**這兩支 API 共同的規則**
-
-- `:id` 不是正整數回 400，找不到這個帳號回 404 `NOT_FOUND`。
-- 管理者不能停用自己，也不能用這支重設自己的密碼，會回 400 `CANNOT_MODIFY_SELF`。自己的密碼請用 `PUT /api/auth/password`。
-
----
-
-## 管理者：課程管理
-
-**只有 `role` 是 `admin` 的人能用**，沒登入回 401，學生回 403 `FORBIDDEN`。
-
-異動會記在 app.db，資料組重建課程資料庫之後會自動套回去，不會不見。
-
-**可以設定的欄位**
-
-| 欄位 | 格式 | 新增時必填 |
-|---|---|---|
-| `name` | 文字 | ✔ |
-| `semester` | 文字，例如 `115-1` | ✔ |
-| `department` | 文字 | ✔ |
-| `credits` | 非負整數 | ✔ |
-| `course_type` | `必修` 或 `選修` | ✔ |
-| `course_no`、`division`、`class_name`、`teachers` | 文字 | |
-| `grade`、`enrolled` | 非負整數 | |
-| `time_text` | 例如 `二 3-4、四 1`，節次最多到 14 | |
-| `classroom` | 例如 `F601、G209` | |
-| `summary`、`restriction` | 文字，最多 2000 字 | |
-
-- 其他文字欄位最多 200 字。
-- 傳了不在表裡的欄位（包括 `id`）回 400 `VALIDATION_ERROR`。
-- 沒有必填的欄位傳空字串或 `null` 會清空。
-
-### `POST /api/admin/courses` 新增課程
+回傳 `{ total, page, page_size, items }`。每筆課程：
 
 ```json
 {
-  "name": "測試新課程",
-  "semester": "115-1",
-  "department": "資訊管理系",
-  "credits": 2,
-  "course_type": "選修",
-  "time_text": "二 3-4、四 1",
-  "classroom": "F601、G209"
+  "id": "10675236", "course_no": "0022", "name": "電腦軟體整合應用",
+  "name_en": "Computer Software Integrated Application", "semester": "115-1",
+  "department": "資訊管理系", "division": "日間部", "grade": 2, "class_name": "資日四80",
+  "teachers": "王正航", "credits": 2, "course_type": "選修", "category": "通識選修(通識)",
+  "weeks": "全18週", "time_text": "四 3-4", "classroom": "F601", "enrolled": 47,
+  "restriction": "本系四技一般生大二以上…",
+  "in_wishlist": false, "conflict": false, "cancelled": false
 }
 ```
 
-- 成功回 **201** 和新課程的完整資料，格式跟 `GET /api/courses/:id` 一樣。
-- 新課程的 `id` 是 `A` 開頭，例如 `A00001`。
+- `in_wishlist`：已在目前使用者的預選清單
+- `conflict`：與目前使用者預選清單裡的**其他**課衝堂
+- `cancelled`：課表備註寫著「停開」（停開的課不能加入預選）
+- `course_no`：課號＝學校的科目代號（4 碼）。不同班級開同一門課時課號相同，要區分課程請用 `id`（系統序號）
+- `course_type`：`必修`／`選修`，由 `category` 自動算出（課別含「必修」就是必修），只用來統計學分
 
-### `PATCH /api/admin/courses/:id` 修改課程
+### `GET /api/courses/compare?ids=A,B,C`
+
+一次 1～3 門，依傳入順序回傳完整資料（含 `summary`、`timeslots`）；找不到的放在 `not_found`。
+
+### `GET /api/courses/:id`
+
+單一課程完整資料，多了 `summary`（課程摘要）、`weeks_mask` 與 `timeslots`：
 
 ```json
-{ "classroom": "G209", "time_text": "五 6-7" }
+"timeslots": [{ "weekday": 2, "start_period": 3, "end_period": 4 }]
 ```
 
-- 只改有傳的欄位，至少要傳一個。
-- 改 `time_text` 時 `timeslots` 會一起更新。
-- 回傳修改後的完整資料。
+---
 
-### `DELETE /api/admin/courses/:id` 刪除課程
+## 教室 `/api/rooms`
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| GET | `/buildings` | 14 棟大樓：`{ id, name, prefix, x, y }`（`x`、`y` 是示意圖上的百分比座標） |
+| GET | `/?codes=F601、IB01` | 一次查 1～10 間，可以直接帶課程的 `classroom` 欄位 |
 
 ```json
-{ "deleted": "10674857", "removed_from_wishlists": 3 }
+{ "items": [
+  { "code": "F601", "room_type": "room", "building_id": 6, "building_name": "學思樓", "floor": 6, "has_location": true },
+  { "code": "體育教室", "room_type": "special", "building_id": null, "building_name": null, "floor": null, "has_location": false }
+] }
 ```
 
-- 會一起從所有學生的預選清單拿掉，`removed_from_wishlists` 是拿掉了幾筆。
-- 刪過的課再刪一次回 404。
+`has_location = false`（C 開頭、體育教室、校外實習…）時前端只顯示文字，不在地圖標示。
 
-**這三支 API 共同的規則**
+---
 
-- `:id` 格式錯誤回 400，找不到課程回 404 `NOT_FOUND`。
-- 欄位格式錯誤回 400 `VALIDATION_ERROR`，`message` 會說哪裡錯，可以直接顯示。
+## 預選清單 `/api/wishlist`
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| GET | `/` | 取得自己的預選清單 |
+| POST | `/` | body `{ course_id }`，新加入回 201、本來就在回 200 |
+| DELETE | `/:courseId` | 移除一門 |
+| DELETE | `/` | 清空 |
+
+每個 API 都回傳最新的清單摘要：
+
+```json
+{
+  "items": [ { "...課程完整資料": "", "has_conflict": true } ],
+  "conflicts": [ { "course_a": "10675205", "course_b": "10675210", "weekday": 1, "from_period": 9, "to_period": 10 } ],
+  "credits": { "required": 0, "elective": 5, "total": 5, "min": 9, "max": 25, "in_range": false }
+}
+```
+
+**衝堂判斷**：同一天、節次重疊，而且上課週次也重疊。單週上課與雙週上課的課程在同一時段，不算衝堂。
+
+---
+
+## 管理者：帳號 `/api/admin/users`
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| GET | `/?role=&is_active=&keyword=&page=&page_size=` | 帳號清單；`keyword` 比對帳號、姓名、系所、電子郵件 |
+| POST | `/` | body `{ username, password, role, display_name?, department?, email? }` |
+| PATCH | `/:id` | 可改 `display_name`、`department`、`email`、`role`、`is_active` |
+| POST | `/:id/reset-password` | body `{ new_password }`，對方所有裝置登出，下次登入須改密碼 |
+
+## 管理者：課程 `/api/admin/courses`
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| POST | `/` | 新增課程，回傳新課程（id 為 `A00001` 格式） |
+| PATCH | `/:id` | 修改課程，只傳要改的欄位 |
+| DELETE | `/:id` | 刪除課程，同時從所有學生的預選清單移除 → `{ deleted, removed_from_wishlists }` |
+| POST | `/import?dry_run=1` | 批次匯入，body `{ rows: [課程欄位物件, ...] }`；`dry_run=1` 只檢查不寫入 |
+
+匯入回傳 `{ total, valid, imported, errors: [{ row, message }] }`，格式錯誤的列會略過。
+
+可設定的課程欄位：
+
+| 欄位 | 說明 | 規則 |
+|---|---|---|
+| `name` | 課程名稱 | **必填**，100 字內 |
+| `semester` | 學期 | **必填**，格式 `115-1` |
+| `department` | 開課系所 | **必填** |
+| `credits` | 學分 | **必填**，0～30 |
+| `category` | 課別 | **必填**，`專業必修(系所)`、`專業選修(系所)`、`通識必修(通識)`、`通識選修(通識)`；必修／選修由此自動判斷 |
+| `course_no` | 課號（科目代號） | 例如 `1855` |
+| `name_en` | 英文名稱 | |
+| `division` | 部別 | `日間部` / `進修部(夜間部)` |
+| `grade` | 年級 | 0～7 |
+| `class_name` | 開課班級 | |
+| `teachers` | 授課教師 | 多位用「、」分隔 |
+| `weeks` | 上課週次 | `全18週`、`第1~9週`、`第1,3,5週`；不填＝全 18 週 |
+| `time_text` | 上課時間 | `二 3-4、四 1,6-7`（節次 1～14），會自動重算上課時段 |
+| `classroom` | 教室 | 多間用「、」分隔 |
+| `enrolled` | 修課人數 | 0～1000 |
+| `summary` | 課程摘要 | 3000 字內 |
+| `restriction` | 課表備註／修課限制 | 1000 字內；寫「停開」會被視為停開 |
+
+管理者的新增 / 修改 / 刪除都會記在 `app.db`，後端重開、重建課程資料時會自動套回去。

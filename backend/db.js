@@ -1,42 +1,33 @@
+/**
+ * 資料庫連線（整個後端共用同一組連線）
+ *
+ *   appDb    ：backend/data/app.db（帳號、登入狀態、預選清單、管理者異動），不存在會自動建立
+ *   courseDb ：課程資料庫，每次啟動由 database/courses.json 在記憶體中重建
+ *
+ * 可用環境變數 APP_DB_PATH 指定 app.db 位置（相對於 backend 資料夾）。
+ */
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const { APP_SCHEMA, USER_COLUMN_MIGRATIONS } = require('../database/schema');
+const { buildCourseDb } = require('../database/build');
 
-// courses.db 會被 build_db.py 重建，帳號另外存在 app.db
-// 沒設定 COURSE_DB_PATH 時，優先用資料組新版的 database/courses.db，
-// 還沒有 database/ 的電腦退回根目錄的舊版 courses.db
-function defaultCourseDbPath() {
-  const candidates = ['../database/courses.db', '../courses.db'].map((p) => path.resolve(__dirname, p));
-  return candidates.find((p) => fs.existsSync(p)) || candidates[0];
+/** 開啟 app.db：建立缺少的資料表、補上舊版缺少的欄位（不會刪除既有資料） */
+function openAppDb(file) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000;');
+  db.exec(APP_SCHEMA);
+
+  const existing = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+  for (const [column, type] of Object.entries(USER_COLUMN_MIGRATIONS)) {
+    if (!existing.has(column)) db.exec(`ALTER TABLE users ADD COLUMN ${column} ${type}`);
+  }
+  return db;
 }
-const courseDbPath = process.env.COURSE_DB_PATH
-  ? path.resolve(__dirname, process.env.COURSE_DB_PATH)
-  : defaultCourseDbPath();
+
 const appDbPath = path.resolve(__dirname, process.env.APP_DB_PATH || 'data/app.db');
+const appDb = openAppDb(appDbPath);
+const { db: courseDb } = buildCourseDb(appDb);
 
-if (!fs.existsSync(courseDbPath)) {
-  throw new Error(`找不到課程資料庫：${courseDbPath}`);
-}
-
-const courseDb = new DatabaseSync(courseDbPath);
-courseDb.exec('PRAGMA foreign_keys = ON');
-
-fs.mkdirSync(path.dirname(appDbPath), { recursive: true });
-const appDb = new DatabaseSync(appDbPath);
-appDb.exec(`
-  PRAGMA foreign_keys = ON;
-  PRAGMA journal_mode = WAL;
-
-  CREATE TABLE IF NOT EXISTS users (
-    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
-    username              TEXT NOT NULL UNIQUE,
-    password_hash         TEXT NOT NULL,
-    role                  TEXT NOT NULL CHECK (role IN ('student', 'admin')),
-    is_active             INTEGER NOT NULL DEFAULT 1,
-    must_change_password  INTEGER NOT NULL DEFAULT 0,
-    -- 台灣時間，和 database/init_app_db.py 一樣
-    created_at            TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
-  );
-`);
-
-module.exports = { courseDb, appDb };
+module.exports = { appDb, courseDb };

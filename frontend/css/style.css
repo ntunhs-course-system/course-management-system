@@ -1,0 +1,585 @@
+/* ==========================================================================
+   北護課程查詢系統 — 樣式表
+   風格：仿學校舊系統的樸素表格介面（色塊標題列、框線表格、方正按鈕），
+         保留一點現代的間距與互動回饋；顏色偏低飽和，避免刺眼。
+   深淺色：<html data-theme="light|dark">，由 js/theme.js 設定，顏色都寫在變數裡。
+   一頁一畫面：桌機版整個頁面不捲動，只有表格、課表等區塊在自己的框內捲動，
+               側欄與標題列永遠看得到（寬度 900px 以下才改回一般的整頁捲動）。
+
+   目錄
+     1. 顏色變數（淺色 / 深色）     6. 表格
+     2. 基本元素                   7. 對話框、提示訊息
+     3. 版面：標題列、側欄、內容    8. 登入頁
+     4. 區塊與表單                 9. 預選課表、比較、地圖
+     5. 按鈕與標籤                10. 列印、小螢幕
+   ========================================================================== */
+
+/* 1. 顏色變數 ------------------------------------------------------------- */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eef1f5;              /* 頁面底色 */
+  --surface: #ffffff;         /* 區塊底色 */
+  --surface-alt: #f6f8fb;     /* 表格斑馬紋、次要底色 */
+  --text: #1f2933;
+  --text-muted: #5b6573;
+  --border: #b9c2cd;          /* 一般框線 */
+  --border-strong: #6f7b89;   /* 表格外框 */
+  --header-bg: #3d6c9e;       /* 頂部標題列 */
+  --header-text: #ffffff;
+  --sidebar-bg: #dde6f1;
+  --sidebar-hover: #cbd8e8;
+  --sidebar-active-bg: #3d6c9e;
+  --sidebar-active-text: #ffffff;
+  --th-bg: #cddcee;           /* 表格標題列 */
+  --row-hover: #eaf1f9;
+  --primary: #3d6c9e;
+  --primary-hover: #315a85;
+  --primary-text: #ffffff;
+  --link: #2c5f98;
+  --focus: #e0a43a;           /* 鍵盤焦點框 */
+  --danger: #b4453f;
+  --danger-bg: #fbeceb;
+  --warning-bg: #fdf4dc;
+  --warning-border: #d9b85c;
+  --success: #2f7a4d;
+  --success-bg: #e6f3ea;
+  --conflict-bg: #f8dedc;     /* 課表衝堂格 */
+  --slot-bg: #dbe8f6;         /* 課表有課的格子 */
+  --map-ground: #e4ecd9;
+  --map-building: #8aa77b;
+  --map-target: #c0573f;
+  --shadow: 0 6px 24px rgba(20, 30, 45, 0.18);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1a1e23;
+  --surface: #22272e;
+  --surface-alt: #262c34;
+  --text: #d8dde4;
+  --text-muted: #98a3b0;
+  --border: #3d4652;
+  --border-strong: #56616f;
+  --header-bg: #263f5c;
+  --header-text: #e8eef5;
+  --sidebar-bg: #1f252c;
+  --sidebar-hover: #2a323c;
+  --sidebar-active-bg: #34587f;
+  --sidebar-active-text: #f0f4f8;
+  --th-bg: #2b3949;
+  --row-hover: #2a3440;
+  --primary: #4d7fb3;
+  --primary-hover: #5b8cc0;
+  --primary-text: #ffffff;
+  --link: #8db6e6;
+  --focus: #d8a54a;
+  --danger: #e07b74;
+  --danger-bg: #3b2526;
+  --warning-bg: #3a3221;
+  --warning-border: #8c7438;
+  --success: #7cc495;
+  --success-bg: #20352a;
+  --conflict-bg: #4a2a2a;
+  --slot-bg: #2b3f57;
+  --map-ground: #2a3328;
+  --map-building: #5c7a52;
+  --map-target: #e0795e;
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* 2. 基本元素 ------------------------------------------------------------- */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html { font-size: 15px; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", "Heiti TC", sans-serif;
+  line-height: 1.6;
+}
+
+a { color: var(--link); }
+h1, h2, h3 { margin: 0; line-height: 1.3; }
+[hidden] { display: none !important; }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* 只給螢幕閱讀器看的文字 */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* 3. 版面 ----------------------------------------------------------------- */
+.app-body { height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+.topbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 52px;
+  padding: 0 22px;
+  background: var(--header-bg);
+  color: var(--header-text);
+  border-bottom: 1px solid var(--border-strong);
+}
+.topbar-logo { font-size: 1.3rem; font-weight: 700; letter-spacing: 0.08em; }
+.topbar-user { display: flex; align-items: center; gap: 18px; font-size: 0.95rem; }
+.topbar-user button.link-like { color: var(--header-text); }
+
+/* 深淺色切換按鈕 */
+.theme-toggle {
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: transparent;
+  color: var(--header-text);
+  padding: 3px 10px;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.theme-toggle:hover { background: rgba(255, 255, 255, 0.12); }
+
+.layout { flex: 1; min-height: 0; display: flex; }
+
+.sidebar {
+  width: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow-y: auto;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+}
+.menu-item {
+  display: block;
+  width: 100%;
+  padding: 13px 24px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.05rem;
+  text-align: left;
+  cursor: pointer;
+}
+.menu-item:hover { background: var(--sidebar-hover); }
+.menu-item.active { background: var(--sidebar-active-bg); color: var(--sidebar-active-text); font-weight: 700; }
+.menu-badge {
+  display: inline-block; min-width: 22px; margin-left: 6px; padding: 0 6px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text);
+  font-size: 0.8rem; text-align: center; font-weight: 400;
+}
+
+/* 側欄底部的學分小卡 */
+.credit-box { margin: 14px; padding: 12px; border: 1px solid var(--border); background: var(--surface); font-size: 0.9rem; }
+.credit-box strong { float: right; }
+.credit-track { height: 8px; margin: 8px 0 6px; background: var(--surface-alt); border: 1px solid var(--border); }
+.credit-bar { height: 100%; width: 0; background: var(--primary); transition: width 0.3s; }
+.credit-bar.is-low { background: var(--warning-border); }
+.credit-bar.is-over { background: var(--danger); }
+.credit-hint { margin: 0; color: var(--text-muted); font-size: 0.82rem; }
+
+/* 右側內容：標題 + 目前的頁面，頁面自己決定哪一塊可以捲動 */
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 14px 22px 16px; overflow: hidden; }
+.page-title { flex-shrink: 0; margin-bottom: 10px; font-size: 1.55rem; letter-spacing: 0.05em; }
+
+.page-section { display: none; }
+.page-section.active { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.page-section.is-scroll { overflow-y: auto; }     /* 內容少、不需要固定高度的頁面（個人帳號） */
+.fill { flex: 1; min-height: 0; }                  /* 撐滿剩下的高度 */
+.no-shrink { flex-shrink: 0; }
+
+/* 4. 區塊與表單 ----------------------------------------------------------- */
+.panel { background: var(--surface); border: 1px solid var(--border); }
+.panel.fill { display: flex; flex-direction: column; }
+.panel-head {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+.panel-head h2 { font-size: 1.05rem; }
+.panel-head p { margin: 0; color: var(--text-muted); font-size: 0.85rem; }
+.panel-body { padding: 12px 14px; }
+.panel-scroll { flex: 1; min-height: 0; overflow: auto; }
+
+/* 查詢條件：欄位很多時自動換行 */
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px 12px;
+  align-items: end;
+}
+.filter-grid .span-2 { grid-column: span 2; }
+
+.field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.field label,
+.field .label { font-size: 0.88rem; color: var(--text); }
+.field .hint { color: var(--text-muted); font-size: 0.8rem; }
+.required { color: var(--danger); }
+
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="number"],
+input[type="file"],
+select,
+textarea {
+  width: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+textarea { min-height: 72px; resize: vertical; }
+input:disabled, select:disabled { background: var(--surface-alt); color: var(--text-muted); }
+
+/* 多選下拉（common.js 的 App.multiSelect）：按鈕顯示已選項目，點開是勾選清單 */
+.ms { position: relative; }
+.ms-btn {
+  width: 100%;
+  padding: 6px 26px 6px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.ms-btn::after { content: "▾"; position: absolute; right: 9px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+.ms-btn.has-value { border-color: var(--primary); font-weight: 700; color: var(--link); }
+.ms-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 2px);
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  max-width: 320px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 6px 0;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+}
+.ms-tools { display: flex; gap: 6px; padding: 0 10px 6px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.ms-option { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font-size: 0.92rem; cursor: pointer; white-space: nowrap; }
+.ms-option:hover { background: var(--row-hover); }
+
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+.form-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.form-grid .full { grid-column: 1 / -1; }
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.form-message { min-height: 1.4em; margin: 6px 0 0; font-size: 0.9rem; }
+.form-message.is-error { color: var(--danger); }
+.form-message.is-success { color: var(--success); }
+
+.actions-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 鍵值表：學生基本資料、課程詳情 */
+.kv-table { width: 100%; border-collapse: collapse; }
+.kv-table th,
+.kv-table td { padding: 7px 12px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+.kv-table th { width: 8em; background: var(--surface-alt); font-weight: 500; color: var(--text-muted); white-space: nowrap; }
+
+.two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.two-col > div { display: flex; flex-direction: column; gap: 16px; }
+
+/* 5. 按鈕與標籤 ----------------------------------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 18px;
+  border: 1px solid var(--primary);
+  border-radius: 3px;
+  background: var(--primary);
+  color: var(--primary-text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-outline { background: var(--surface); color: var(--link); }
+.btn-outline:hover { background: var(--row-hover); color: var(--link); }
+.btn-danger { background: var(--surface); border-color: var(--danger); color: var(--danger); }
+.btn-danger:hover { background: var(--danger-bg); border-color: var(--danger); }
+.btn-sm { padding: 2px 10px; font-size: 0.86rem; }
+
+.link-like {
+  padding: 0; border: 0; background: none; color: var(--link);
+  font: inherit; text-align: left; text-decoration: underline; cursor: pointer;
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.tag-danger { color: var(--danger); }
+.tag-success { color: var(--success); }
+.tag-muted { color: var(--text-muted); }
+
+/* 提示框：學分提醒、衝堂明細 */
+.notice { padding: 7px 12px; border: 1px solid var(--warning-border); background: var(--warning-bg); font-size: 0.92rem; }
+.notice.is-ok { border-color: var(--success); background: var(--success-bg); }
+.notice.is-danger { border-color: var(--danger); background: var(--danger-bg); }
+.notice ul { margin: 4px 0 0; padding-left: 20px; max-height: 4.8em; overflow-y: auto; }
+
+/* 6. 表格 ----------------------------------------------------------------- */
+/* 表格外框：自己捲動，標題列固定在上方 */
+.table-wrap { overflow: auto; border: 1px solid var(--border-strong); background: var(--surface); }
+.table-wrap.fill { flex: 1; min-height: 0; }
+
+.data-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); }
+.data-table th,
+.data-table td {
+  padding: 7px 10px;
+  border-right: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+  text-align: left;
+  vertical-align: middle;
+}
+.data-table th:last-child,
+.data-table td:last-child { border-right: 0; }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+.data-table thead th { position: sticky; top: 0; z-index: 2; background: var(--th-bg); font-weight: 700; white-space: nowrap; }
+.data-table tbody tr:nth-child(even) { background: var(--surface-alt); }
+.data-table tbody tr:hover { background: var(--row-hover); }
+.data-table .num { text-align: center; white-space: nowrap; }
+.data-table .nowrap { white-space: nowrap; }
+.data-table .muted,
+.muted { color: var(--text-muted); font-size: 0.82rem; }
+.data-table tr.is-cancelled td { color: var(--text-muted); }
+.data-table .empty { padding: 28px; color: var(--text-muted); text-align: center; }
+.data-table input[type="checkbox"] { width: 17px; height: 17px; cursor: pointer; }
+.empty-text { margin: 0; padding: 28px; color: var(--text-muted); text-align: center; }
+
+.result-title { font-size: 1.1rem; }
+.result-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+
+/* 分頁 + 比較清單 合成同一列，節省高度 */
+.bottom-bar { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.pagination .pages { display: flex; flex-wrap: wrap; gap: 4px; }
+.pagination .btn { min-width: 36px; padding: 3px 10px; }
+.pagination .btn.is-current { background: var(--primary); color: var(--primary-text); }
+
+.compare-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 5px 6px 5px 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+.compare-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
+
+/* 7. 對話框、提示訊息 ----------------------------------------------------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 32px 16px;
+  overflow-y: auto;
+  background: rgba(15, 20, 28, 0.5);
+}
+.modal.is-open { display: flex; }
+/* 對話框最高到視窗高度，內容太多時只有中間捲動，標題與按鈕列永遠看得到 */
+.modal-dialog {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+}
+.modal-dialog.is-wide { max-width: 920px; }
+.modal-dialog.is-xwide { max-width: 1180px; }
+.modal-dialog.is-narrow { max-width: 420px; }
+.modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  background: var(--header-bg);
+  color: var(--header-text);
+}
+.modal-head h2 { font-size: 1.15rem; }
+.modal-head .sub { display: block; font-size: 0.82rem; opacity: 0.85; }
+.modal-close { border: 0; background: none; color: inherit; font-size: 1.6rem; line-height: 1; cursor: pointer; }
+.modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px; }
+.modal-head, .modal-foot { flex-shrink: 0; }
+.confirm-message { margin: 0; }
+.modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 10px 18px; border-top: 1px solid var(--border); }
+
+.text-block { margin-top: 12px; }
+.text-block h3 { margin-bottom: 4px; padding-left: 8px; border-left: 4px solid var(--primary); font-size: 1rem; }
+.text-block p { margin: 0; white-space: pre-line; }
+
+.toast-box { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  max-width: 340px;
+  padding: 10px 16px;
+  border: 1px solid var(--border-strong);
+  border-left: 5px solid var(--primary);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.toast.is-error { border-left-color: var(--danger); }
+.toast.is-success { border-left-color: var(--success); }
+
+/* 8. 登入頁 --------------------------------------------------------------- */
+.login-page { display: flex; flex-direction: column; min-height: 100vh; }
+.login-main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+.login-card { width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--border-strong); }
+.login-card .panel-head { background: var(--th-bg); }
+.login-title { font-size: 1.25rem; }
+.login-card form { padding: 18px 24px 20px; display: flex; flex-direction: column; gap: 12px; }
+.captcha-row { display: flex; gap: 8px; }
+.captcha-code {
+  min-width: 84px;
+  padding: 4px 10px;
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-alt);
+  font-family: "Courier New", monospace;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  text-align: center;
+  user-select: none;
+}
+.login-options { display: flex; justify-content: space-between; font-size: 0.9rem; }
+.demo-hint { margin: 0; padding: 8px 10px; background: var(--surface-alt); border: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); }
+.site-footer { padding: 12px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 0.85rem; text-align: center; }
+
+/* 9. 預選課表、比較、地圖 ------------------------------------------------- */
+/* 學分統計：一列小格子 */
+.kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.kpi { display: flex; align-items: baseline; justify-content: space-between; padding: 6px 12px; border: 1px solid var(--border); background: var(--surface); }
+.kpi span { color: var(--text-muted); font-size: 0.85rem; }
+.kpi strong { font-size: 1.25rem; }
+
+/* 預選頁：左邊課表、右邊清單 */
+.schedule-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); gap: 12px; }
+
+/*
+ * 週課表（CSS Grid）：第 1 欄是節次、之後每欄一天；第 1 列是星期、之後每列一節。
+ * 每門課是一個方塊，用 grid-row 跨越它的節次（例如 2-4 節就佔 3 列），所以連續節次只顯示一次課名。
+ * 同一天時間重疊的課（衝堂）會並排顯示。
+ */
+.timetable {
+  --periods: 9;
+  display: grid;
+  grid-template-columns: 74px repeat(var(--days), minmax(0, 1fr));
+  grid-template-rows: 30px repeat(var(--periods), minmax(34px, 1fr));
+  height: 100%;          /* 固定高度：每節平均分配，課名太長就截斷，不會把格子撐大 */
+  background: var(--surface);
+}
+.tt-head,
+.tt-period,
+.tt-cell { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.tt-head { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: center; background: var(--th-bg); font-weight: 700; }
+.tt-period { display: flex; flex-direction: column; justify-content: center; padding: 0 4px; background: var(--surface-alt); text-align: center; font-size: 0.82rem; line-height: 1.2; }
+.tt-period small { color: var(--text-muted); font-size: 0.68rem; }
+
+.slot {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  margin: 2px;
+  padding: 3px 6px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--primary);
+  background: var(--slot-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.slot strong { display: block; overflow: hidden; text-overflow: ellipsis; }
+.slot.is-narrow { padding: 2px 3px; font-size: 0.72rem; }
+.slot small { display: block; color: var(--text-muted); }
+.slot:hover { filter: brightness(0.96); }
+.slot.is-conflict { border-left-color: var(--danger); background: var(--conflict-bg); }
+
+.compare-table { table-layout: fixed; }
+.compare-table th { width: 120px; }
+.compare-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--th-bg); }
+.compare-table td { vertical-align: top; white-space: pre-line; }
+
+/* 校本部地圖：學校原圖當底圖，上課的大樓用紅色圈起來 */
+.map-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
+.campus-map { display: block; width: 100%; height: auto; border: 1px solid var(--border-strong); background: #fffbe8; }
+.map-ring { fill: rgba(200, 40, 30, 0.12); stroke: #d0281e; stroke-width: 0.45; }
+.map-ring-outer { fill: none; stroke: #d0281e; stroke-width: 0.25; stroke-dasharray: 0.8 0.6; animation: map-pulse 1.4s ease-in-out infinite; }
+.map-label { fill: #d0281e; font-size: 1.9px; font-weight: 700; paint-order: stroke; stroke: #ffffff; stroke-width: 0.5px; }
+@keyframes map-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .map-ring-outer { animation: none; } }
+
+/* 10. 列印、小螢幕 -------------------------------------------------------- */
+@media print {
+  .topbar, .sidebar, .no-print, .toast-box, .kpi-row, .notice, .page-title { display: none !important; }
+  .app-body, .layout, .main, .page-section.active, .panel-scroll { height: auto; overflow: visible; display: block; }
+  .schedule-grid { display: block; }
+  body { background: #fff; }
+}
+
+@media (max-width: 900px) {
+  /* 小螢幕改回一般的整頁捲動 */
+  .app-body { height: auto; overflow: visible; }
+  .main, .page-section.active { overflow: visible; }
+  .fill, .table-wrap.fill, .panel-scroll { flex: none; max-height: none; }
+  .table-wrap.fill { max-height: 70vh; }
+  .layout { flex-direction: column; }
+  .sidebar { width: 100%; }
+  .sidebar nav { display: flex; overflow-x: auto; }
+  .menu-item { padding: 10px 16px; border-bottom: 0; border-right: 1px solid var(--border); white-space: nowrap; }
+  .credit-box { display: none; }
+  .main { padding: 14px 12px 32px; }
+  .two-col, .map-layout, .form-grid, .form-grid.cols-3, .schedule-grid { grid-template-columns: 1fr; }
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .topbar { height: auto; flex-wrap: wrap; padding: 10px 14px; }
+}

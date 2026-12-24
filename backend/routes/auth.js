@@ -1,21 +1,26 @@
+/**
+ * 登入相關 API（掛在 /api/auth）
+ *   POST /login      登入
+ *   POST /logout     登出
+ *   GET  /me         目前登入的使用者
+ *   PUT  /password   變更自己的密碼
+ *   PUT  /profile    修改自己的電子郵件
+ */
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { appDb } = require('../db');
 const {
-  loginRequired, hashPassword, isPasswordTooLong, MAX_USERNAME_LENGTH, MIN_PASSWORD_LENGTH,
+  loginRequired, hashPassword, isPasswordTooLong, checkNewPassword, toUser, USER_COLUMNS,
+  BCRYPT_ROUNDS, MAX_USERNAME_LENGTH,
 } = require('../middleware/auth');
-
 const { sendError } = require('../utils/errors');
 
-// 掛在 /api/auth 底下：
-//   POST /api/auth/login
-//   POST /api/auth/logout
-//   GET  /api/auth/me
-//   PUT  /api/auth/password
 const router = express.Router();
+const FIFTEEN_MINUTES = 15 * 60 * 1000;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// 被擋時回傳 retry_after（秒），前端可以顯示倒數
+// 被擋時回傳 retry_after（秒），前端可以顯示要等多久
 function lockedHandler(code) {
   return (req, res) => {
     const resetTime = req.rateLimit && req.rateLimit.resetTime;
@@ -25,9 +30,9 @@ function lockedHandler(code) {
 }
 
 // 校園網路很多人共用同一個對外 IP，所以用「IP + 帳號」計次：
-// 同一個帳號 15 分鐘內最多失敗 5 次，不會因為別人打錯就讓大家都登不進去（登入成功不算）
+// 同一個帳號 15 分鐘內最多失敗 5 次（登入成功不算）
 const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
+  windowMs: FIFTEEN_MINUTES,
   limit: 5,
   skipSuccessfulRequests: true,
   keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${req.body.username.trim()}`,
@@ -38,7 +43,7 @@ const loginLimiter = rateLimit({
 
 // 同一個 IP 換很多帳號亂試，另外用比較寬的上限擋
 const loginIpLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
+  windowMs: FIFTEEN_MINUTES,
   limit: 100,
   skipSuccessfulRequests: true,
   standardHeaders: 'draft-7',
@@ -46,17 +51,17 @@ const loginIpLimiter = rateLimit({
   handler: lockedHandler('TOO_MANY_REQUESTS'),
 });
 
-const findUserByName = appDb.prepare(
-  'SELECT id, username, password_hash, role, is_active, must_change_password FROM users WHERE username = ?'
-);
+const findUserByName = appDb.prepare('SELECT id, password_hash, is_active FROM users WHERE username = ?');
+const findUser = appDb.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`);
+const touchLastLogin = appDb.prepare("UPDATE users SET last_login_at = datetime('now', 'localtime') WHERE id = ?");
 
-// 帳號不存在時也比對一次，避免從回應時間猜出帳號
-const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 12);
+// 帳號不存在時也比對一次密碼，避免從回應時間猜出帳號是否存在
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', BCRYPT_ROUNDS);
 
-// 格式檢查放在次數限制前面：格式錯的請求不會比對密碼，不用算進嘗試次數
+// 格式檢查放在次數限制前面：格式錯的請求不比對密碼，也不算進嘗試次數
 function validateLoginBody(req, res, next) {
   const { username, password } = req.body || {};
-  if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
+  if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password) {
     return sendError(res, 400, 'VALIDATION_ERROR', '請輸入帳號和密碼');
   }
   if (username.length > MAX_USERNAME_LENGTH || isPasswordTooLong(password)) {
@@ -67,28 +72,17 @@ function validateLoginBody(req, res, next) {
 
 router.post('/login', validateLoginBody, loginIpLimiter, loginLimiter, async (req, res, next) => {
   try {
-    const { username, password } = req.body;
-    const user = findUserByName.get(username.trim());
-    const ok = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
-
+    const row = findUserByName.get(req.body.username.trim());
+    const ok = await bcrypt.compare(req.body.password, row ? row.password_hash : DUMMY_HASH);
     // 帳號不存在、密碼錯、帳號停用都回同一個 code，別人猜不出哪些帳號存在
-    if (!user || !ok || !user.is_active) {
-      return sendError(res, 401, 'INVALID_CREDENTIALS');
-    }
+    if (!row || !ok || !row.is_active) return sendError(res, 401, 'INVALID_CREDENTIALS');
 
+    // 換新的 session id，避免 session fixation
     req.session.regenerate((err) => {
       if (err) return next(err);
-      // 只存 userId，角色每次由 loginRequired 從資料庫重新讀
-      req.session.userId = user.id;
-      res.json({
-        ok: true,
-        user: {
-          id: user.id,
-          username: user.username,
-          role: user.role,
-          must_change_password: Boolean(user.must_change_password),
-        },
-      });
+      req.session.userId = row.id; // 只存 id，角色每次由 loginRequired 從資料庫重新讀
+      touchLastLogin.run(row.id);
+      res.json({ ok: true, user: toUser(findUser.get(row.id)) });
     });
   } catch (err) {
     next(err);
@@ -104,14 +98,12 @@ router.post('/logout', (req, res, next) => {
 });
 
 router.get('/me', loginRequired, (req, res) => {
-  const { id, username, role, must_change_password } = req.user;
-  res.json({ id, username, role, must_change_password: Boolean(must_change_password) });
+  res.json(req.user);
 });
 
 // 舊密碼打錯也要計次：有人借用沒登出的電腦，不能一直猜原本的密碼
-// 用帳號計次（已經登入，知道是誰），成功不算
 const changePasswordLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
+  windowMs: FIFTEEN_MINUTES,
   limit: 5,
   skipSuccessfulRequests: true,
   keyGenerator: (req) => `user:${req.user.id}`,
@@ -122,28 +114,21 @@ const changePasswordLimiter = rateLimit({
 
 function validatePasswordBody(req, res, next) {
   const { current_password: current, new_password: newPassword } = req.body || {};
-  if (typeof current !== 'string' || typeof newPassword !== 'string' || !current || !newPassword) {
-    return sendError(res, 400, 'VALIDATION_ERROR', '請輸入目前的密碼和新密碼');
+  if (typeof current !== 'string' || !current) {
+    return sendError(res, 400, 'VALIDATION_ERROR', '請輸入目前的密碼');
   }
-  if (isPasswordTooLong(current) || isPasswordTooLong(newPassword)) {
-    return sendError(res, 400, 'VALIDATION_ERROR', '密碼太長（最多 72 bytes，中文一個字算 3 bytes）');
-  }
-  if ([...newPassword].length < MIN_PASSWORD_LENGTH) {
-    return sendError(res, 400, 'WEAK_PASSWORD', `新密碼至少要 ${MIN_PASSWORD_LENGTH} 個字`);
-  }
-  if (newPassword === current) {
-    return sendError(res, 400, 'WEAK_PASSWORD', '新密碼不能和目前的密碼一樣');
-  }
+  if (isPasswordTooLong(current)) return sendError(res, 400, 'VALIDATION_ERROR', '密碼太長');
+  const bad = checkNewPassword(newPassword);
+  if (bad) return sendError(res, 400, ...bad);
+  if (newPassword === current) return sendError(res, 400, 'WEAK_PASSWORD', '新密碼不能和目前的密碼一樣');
   next();
 }
 
 const getPasswordHash = appDb.prepare('SELECT password_hash FROM users WHERE id = ?');
-const updatePassword = appDb.prepare(
-  'UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?'
-);
+const updatePassword = appDb.prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?');
 // 同一個帳號在其他裝置的登入狀態
 const deleteOtherSessions = appDb.prepare(
-  "DELETE FROM sessions WHERE sid <> ? AND json_extract(sess, '$.userId') = ?"
+  "DELETE FROM sessions WHERE sid <> ? AND json_extract(sess, '$.userId') = ?",
 );
 
 // 只能改自己的密碼：改誰一律看登入的人（req.user.id），不看 body
@@ -154,7 +139,6 @@ router.put('/password', loginRequired, validatePasswordBody, changePasswordLimit
     if (!(await bcrypt.compare(req.body.current_password, oldHash))) {
       return sendError(res, 400, 'WRONG_PASSWORD');
     }
-
     updatePassword.run(await hashPassword(req.body.new_password), userId);
 
     // 換新的 session id，並把其他裝置登出（密碼可能就是在別的裝置被偷看到的）
@@ -170,6 +154,20 @@ router.put('/password', loginRequired, validatePasswordBody, changePasswordLimit
   } catch (err) {
     next(err);
   }
+});
+
+const updateEmail = appDb.prepare('UPDATE users SET email = ? WHERE id = ?');
+
+// 學生與管理者都只能改自己的電子郵件；姓名、系所由管理者維護
+router.put('/profile', loginRequired, (req, res) => {
+  const { email } = req.body || {};
+  if (typeof email !== 'string') return sendError(res, 400, 'VALIDATION_ERROR', '請提供 email');
+  const value = email.trim();
+  if (value && (value.length > 100 || !EMAIL_RE.test(value))) {
+    return sendError(res, 400, 'VALIDATION_ERROR', '電子郵件格式錯誤');
+  }
+  updateEmail.run(value || null, req.user.id);
+  res.json(toUser(findUser.get(req.user.id)));
 });
 
 module.exports = router;

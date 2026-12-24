@@ -183,7 +183,7 @@ test('不能停用自己、不能重設自己的密碼', async () => {
   const off = await call('PATCH', `/api/admin/users/${adminId}`, { body: { is_active: false } });
   assert.equal(off.status, 400);
   assert.equal(off.body.error.code, 'CANNOT_MODIFY_SELF');
-  const reset = await call('POST', `/api/admin/users/${adminId}/reset-password`, { body: { new_password: 'boss-new-pass' } });
+  const reset = await call('POST', `/api/admin/users/${adminId}/reset-password`, { body: { new_password: 'boss-new-pass1' } });
   assert.equal(reset.body.error.code, 'CANNOT_MODIFY_SELF');
   assert.equal((await call('GET', '/api/auth/me')).status, 200, '管理者還是登入狀態');
 });
@@ -201,4 +201,32 @@ test('id 錯誤回 400，找不到回 404，is_active 不是布林值回 400', a
     const res = await call('PATCH', `/api/admin/users/${userId('stu1')}`, { body });
     assert.equal(res.status, 400, JSON.stringify(body));
   }
+});
+
+test('姓名、系所、電子郵件：新增時可以帶，之後可以修改，也能用來搜尋', async () => {
+  const created = await call('POST', '/api/admin/users', {
+    body: { username: 's1150001', password: 'first-pass-1', role: 'student', display_name: '王小美', department: '護理系', email: 'a@ntunhs.edu.tw' },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.display_name, '王小美');
+
+  const edited = await call('PATCH', `/api/admin/users/${created.body.id}`, { body: { department: '資訊管理系', email: '' } });
+  assert.equal(edited.body.department, '資訊管理系');
+  assert.equal(edited.body.email, null, '空字串代表清除');
+
+  const found = await call('GET', `/api/admin/users?keyword=${encodeURIComponent('王小美')}`);
+  assert.deepEqual(found.body.items.map((u) => u.username), ['s1150001']);
+
+  const badEmail = await call('PATCH', `/api/admin/users/${created.body.id}`, { body: { email: 'not-an-email' } });
+  assert.equal(badEmail.status, 400);
+  const selfDemote = await call('PATCH', `/api/admin/users/${adminId}`, { body: { role: 'student' } });
+  assert.equal(selfDemote.body.error.code, 'CANNOT_MODIFY_SELF', '不能把自己改成學生');
+});
+
+test('使用者可以修改自己的電子郵件', async () => {
+  const res = await call('PUT', '/api/auth/profile', { body: { email: 'boss@ntunhs.edu.tw' } });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.email, 'boss@ntunhs.edu.tw');
+  assert.equal((await call('PUT', '/api/auth/profile', { body: { email: 'bad' } })).status, 400);
+  assert.equal((await call('PUT', '/api/auth/profile', { body: {} })).status, 400);
 });
