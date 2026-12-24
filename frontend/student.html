@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>課程查詢系統｜學生</title>
+    <script src="js/theme.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="app-body">
+
+    <!-- 頂部標題列 -->
+    <header class="topbar">
+        <div class="topbar-logo">課程查詢系統</div>
+        <div class="topbar-user">
+            <span id="topbarSemester">115-1 學期</span>
+            <span id="topbarUser">載入中…</span>
+            <button type="button" class="theme-toggle" data-theme-toggle>☾ 深色模式</button>
+            <button type="button" class="link-like" id="logoutBtn">登出</button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <!-- 左側選單 + 預選學分小卡 -->
+        <aside class="sidebar">
+            <nav aria-label="學生功能">
+                <button type="button" class="menu-item active" data-target="course-search">課程查詢</button>
+                <button type="button" class="menu-item" data-target="course-schedule" data-title="預選課模擬">預選課模擬<span class="menu-badge" id="wishlistBadge">0</span></button>
+                <button type="button" class="menu-item" data-target="course-compare" data-title="課程比較">課程比較<span class="menu-badge" id="compareBadge">0</span></button>
+                <button type="button" class="menu-item" data-target="account">個人帳號</button>
+            </nav>
+            <div class="credit-box" aria-live="polite">
+                模擬預選學分 <strong id="sideCredits">0 / 25</strong>
+                <div class="credit-track"><div class="credit-bar" id="sideCreditBar"></div></div>
+                <p class="credit-hint" id="sideCreditHint">尚未加入課程</p>
+            </div>
+        </aside>
+
+        <main class="main">
+            <h1 class="page-title" id="pageTitle">課程查詢</h1>
+
+            <!-- ===================== 1. 課程查詢 ===================== -->
+            <!-- 整頁不捲動：查詢條件固定在上方，結果表格在自己的框內捲動，分頁與比較清單固定在下方 -->
+            <section id="course-search" class="page-section active">
+                <form class="panel no-shrink" id="searchForm">
+                    <div class="panel-body filter-grid">
+                        <div class="field">
+                            <label for="fSemester">學期</label>
+                            <select id="fSemester"></select>
+                        </div>
+                        <!-- 以下用 App.multiSelect 做成可以多選的下拉清單 -->
+                        <div class="field"><span class="label" id="fDepartmentLabel">開課系所</span><div id="fDepartment"></div></div>
+                        <div class="field"><span class="label" id="fGradeLabel">年級</span><div id="fGrade"></div></div>
+                        <div class="field"><span class="label" id="fCategoryLabel">課別</span><div id="fCategory"></div></div>
+                        <div class="field"><span class="label" id="fDivisionLabel">部別</span><div id="fDivision"></div></div>
+                        <div class="field"><span class="label" id="fWeekdayLabel">星期</span><div id="fWeekday"></div></div>
+                        <div class="field"><span class="label" id="fPeriodLabel">節次</span><div id="fPeriod"></div></div>
+                        <div class="field span-2">
+                            <label for="fKeyword">關鍵字</label>
+                            <input type="text" id="fKeyword" placeholder="課名、教師、課號、班級或教室">
+                        </div>
+                        <div class="actions-row">
+                            <button type="submit" class="btn">查詢</button>
+                            <button type="reset" class="btn btn-outline">清除</button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="result-row no-shrink">
+                    <h2 class="result-title" id="resultCount" aria-live="polite">查詢結果：共 0 筆</h2>
+                    <span class="muted">每個條件都可以複選；點課程名稱看詳情、點教室看位置</span>
+                </div>
+                <div class="table-wrap fill" id="courseTableWrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th class="num">比較</th>
+                                <th>課號</th>
+                                <th>課程名稱</th>
+                                <th>授課教師</th>
+                                <th>開課班級</th>
+                                <th class="num">學分</th>
+                                <th>課別</th>
+                                <th>星期／節次</th>
+                                <th>教室</th>
+                                <th class="num">人數</th>
+                                <th class="num">預選</th>
+                            </tr>
+                        </thead>
+                        <tbody id="courseTableBody">
+                            <tr><td colspan="11" class="empty">載入中…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="bottom-bar">
+                    <div class="pagination" id="coursePagination"></div>
+                    <div class="compare-bar">
+                        <span id="compareBarText">比較清單（0／3）：尚未勾選課程</span>
+                        <button type="button" class="btn btn-sm" id="startCompare">開始比較</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================== 2. 預選課模擬 ===================== -->
+            <section id="course-schedule" class="page-section">
+                <div class="kpi-row no-shrink">
+                    <div class="kpi"><span>已選門數</span><strong id="kpiCount">0</strong></div>
+                    <div class="kpi"><span>必修學分</span><strong id="kpiRequired">0</strong></div>
+                    <div class="kpi"><span>選修學分</span><strong id="kpiElective">0</strong></div>
+                    <div class="kpi"><span>總學分（9～25）</span><strong id="kpiTotal">0</strong></div>
+                </div>
+
+                <div class="notice no-shrink" id="creditNotice" role="status"></div>
+                <div class="notice is-danger no-shrink" id="conflictNotice" hidden></div>
+
+                <div class="schedule-grid fill">
+                    <div class="panel fill">
+                        <div class="panel-head">
+                            <div>
+                                <h2>預排課表</h2>
+                                <p>點課程可看詳情；紅色＝衝堂（單、雙週上課不算衝堂）</p>
+                            </div>
+                            <div class="actions-row no-print">
+                                <button type="button" class="btn btn-outline btn-sm" id="printSchedule">列印課表</button>
+                                <button type="button" class="btn btn-danger btn-sm" id="clearSchedule">清除全部</button>
+                            </div>
+                        </div>
+                        <div class="panel-scroll">
+                            <div class="timetable" id="timetable"></div>
+                        </div>
+                    </div>
+
+                    <div class="panel fill">
+                        <div class="panel-head"><h2>預選清單</h2></div>
+                        <div class="panel-scroll">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>課程（上課時間・教室）</th>
+                                        <th class="num">學分</th>
+                                        <th class="num no-print">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="wishlistBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================== 3. 課程比較 ===================== -->
+            <section id="course-compare" class="page-section">
+                <div class="panel fill">
+                    <div class="panel-head">
+                        <p id="compareCount">在「課程查詢」勾選最多 3 門課程後即可並排比較，並自動檢查是否與預選課表衝堂</p>
+                        <div class="actions-row">
+                            <button type="button" class="btn btn-outline btn-sm" id="backToSearch">返回課程查詢</button>
+                            <button type="button" class="btn btn-danger btn-sm" id="clearCompare">清空比較</button>
+                        </div>
+                    </div>
+                    <div class="panel-scroll" id="compareBox"></div>
+                </div>
+            </section>
+
+            <!-- ===================== 4. 個人帳號 ===================== -->
+            <section id="account" class="page-section is-scroll">
+                <div class="notice is-danger" id="mustChangeNotice" hidden>您的密碼已由管理者重設，請先修改密碼。</div>
+                <div class="two-col">
+                    <div>
+                        <div class="panel">
+                            <div class="panel-head"><h2>基本資料</h2><p>姓名與系所由管理者維護</p></div>
+                            <table class="kv-table">
+                                <tbody>
+                                    <tr><th>帳號</th><td id="accUsername">—</td></tr>
+                                    <tr><th>姓名</th><td id="accName">—</td></tr>
+                                    <tr><th>系所</th><td id="accDepartment">—</td></tr>
+                                    <tr><th>身分</th><td id="accRole">—</td></tr>
+                                    <tr><th>建立時間</th><td id="accCreated">—</td></tr>
+                                    <tr><th>最後登入</th><td id="accLastLogin">—</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <form class="panel" id="profileForm">
+                            <div class="panel-head"><h2>聯絡資料</h2></div>
+                            <div class="panel-body">
+                                <div class="field">
+                                    <label for="accEmail">電子郵件</label>
+                                    <input type="email" id="accEmail" maxlength="100" placeholder="例如 s1234567@ntunhs.edu.tw">
+                                </div>
+                                <div class="form-actions"><button type="submit" class="btn">儲存</button></div>
+                            </div>
+                        </form>
+                    </div>
+                    <form class="panel" id="passwordForm" novalidate>
+                        <div class="panel-head"><h2>修改密碼</h2></div>
+                        <div class="panel-body">
+                            <div class="field">
+                                <label for="pwdCurrent">目前密碼</label>
+                                <input type="password" id="pwdCurrent" autocomplete="current-password" required>
+                            </div>
+                            <div class="field">
+                                <label for="pwdNew">新密碼</label>
+                                <input type="password" id="pwdNew" autocomplete="new-password" required>
+                                <span class="hint">至少 8 個字，需同時包含英文字母與數字</span>
+                            </div>
+                            <div class="field">
+                                <label for="pwdConfirm">確認新密碼</label>
+                                <input type="password" id="pwdConfirm" autocomplete="new-password" required>
+                            </div>
+                            <p class="form-message" id="passwordMessage" role="alert"></p>
+                            <div class="form-actions"><button type="submit" class="btn">更新密碼</button></div>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 課程詳情 -->
+    <div class="modal" id="courseModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+        <div class="modal-dialog is-wide">
+            <div class="modal-head">
+                <div>
+                    <span class="sub" id="detailCourseNo">課號：—</span>
+                    <h2 id="detailTitle">課程詳細資訊</h2>
+                    <span class="sub" id="detailNameEn"></span>
+                </div>
+                <button type="button" class="modal-close" data-close-modal="courseModal" aria-label="關閉">&times;</button>
+            </div>
+            <div class="modal-body">
+                <table class="kv-table" id="detailTable"></table>
+                <div class="text-block">
+                    <h3>課表備註／修課限制</h3>
+                    <p id="detailRestriction">—</p>
+                </div>
+                <div class="text-block">
+                    <h3>課程摘要</h3>
+                    <p id="detailSummary">—</p>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-outline" id="detailMapBtn">教室位置</button>
+                <button type="button" class="btn btn-outline" id="detailCompareBtn">加入比較</button>
+                <button type="button" class="btn" id="detailWishlistBtn">加入預選</button>
+                <button type="button" class="btn btn-outline" data-close-modal="courseModal">關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 教室位置：用學校的校本部地圖，上課的大樓以紅圈標出 -->
+    <div class="modal" id="mapModal" role="dialog" aria-modal="true" aria-labelledby="mapTitle">
+        <div class="modal-dialog is-xwide">
+            <div class="modal-head">
+                <div>
+                    <h2 id="mapTitle">教室位置</h2>
+                    <span class="sub">國立臺北護理健康大學校本部地圖，紅圈為上課大樓</span>
+                </div>
+                <button type="button" class="modal-close" data-close-modal="mapModal" aria-label="關閉">&times;</button>
+            </div>
+            <div class="modal-body map-layout">
+                <table class="kv-table">
+                    <tbody>
+                        <tr><th>課程名稱</th><td id="mapCourse">—</td></tr>
+                        <tr><th>授課教師</th><td id="mapTeacher">—</td></tr>
+                        <tr><th>上課時間</th><td id="mapTime">—</td></tr>
+                        <tr><th>教室</th><td id="mapRooms">—</td></tr>
+                    </tbody>
+                </table>
+                <svg class="campus-map" id="campusMap" role="img" aria-label="校本部地圖"></svg>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn" data-close-modal="mapModal">關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/common.js"></script>
+    <script src="js/student.js"></script>
+</body>
+</html>

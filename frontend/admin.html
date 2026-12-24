@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>課程查詢系統｜管理者</title>
+    <script src="js/theme.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="app-body">
+
+    <header class="topbar">
+        <div class="topbar-logo">課程查詢系統｜管理</div>
+        <div class="topbar-user">
+            <span id="topbarUser">載入中…</span>
+            <button type="button" class="theme-toggle" data-theme-toggle>☾ 深色模式</button>
+            <button type="button" class="link-like" id="logoutBtn">登出</button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar">
+            <nav aria-label="管理功能">
+                <button type="button" class="menu-item active" data-target="course-manage">課程管理</button>
+                <button type="button" class="menu-item" data-target="course-import">匯入課程</button>
+                <button type="button" class="menu-item" data-target="user-manage">帳號管理</button>
+                <button type="button" class="menu-item" data-target="account">個人帳號</button>
+            </nav>
+        </aside>
+
+        <main class="main">
+            <h1 class="page-title" id="pageTitle">課程管理</h1>
+
+            <!-- ===================== 1. 課程管理 ===================== -->
+            <section id="course-manage" class="page-section active">
+                <form class="panel no-shrink" id="courseSearchForm">
+                    <div class="panel-body filter-grid">
+                        <div class="field">
+                            <label for="cSemester">學期</label>
+                            <select id="cSemester"></select>
+                        </div>
+                        <!-- 系所、課別可以多選（App.multiSelect） -->
+                        <div class="field"><span class="label" id="cDepartmentLabel">開課系所</span><div id="cDepartment"></div></div>
+                        <div class="field"><span class="label" id="cCategoryLabel">課別</span><div id="cCategory"></div></div>
+                        <div class="field span-2">
+                            <label for="cKeyword">關鍵字</label>
+                            <input type="text" id="cKeyword" placeholder="課名、教師、課號、班級或教室">
+                        </div>
+                        <div class="actions-row">
+                            <button type="submit" class="btn">查詢</button>
+                            <button type="reset" class="btn btn-outline">清除</button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="result-row no-shrink">
+                    <h2 class="result-title" id="adminCourseCount" aria-live="polite">課程列表：共 0 筆</h2>
+                    <button type="button" class="btn btn-sm" id="openAddCourse">＋ 新增課程</button>
+                </div>
+                <div class="table-wrap fill" id="adminCourseWrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>系統序號</th>
+                                <th>課號</th>
+                                <th>課程名稱</th>
+                                <th>開課班級</th>
+                                <th>授課教師</th>
+                                <th class="num">學分</th>
+                                <th>課別</th>
+                                <th>上課時間</th>
+                                <th>教室</th>
+                                <th class="num">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminCourseBody"></tbody>
+                    </table>
+                </div>
+                <div class="bottom-bar"><div class="pagination" id="adminCoursePagination"></div></div>
+            </section>
+
+            <!-- ===================== 2. 匯入課程 ===================== -->
+            <section id="course-import" class="page-section">
+                <div class="panel no-shrink">
+                    <div class="panel-head">
+                        <div>
+                            <h2>匯入課程（CSV）</h2>
+                            <p>先「預覽並檢查」，確認無誤再匯入；格式錯誤的列會自動略過。匯入的課程會以新增課程的方式加入，可再個別編輯或刪除。</p>
+                        </div>
+                        <button type="button" class="btn btn-outline" id="downloadTemplate">下載範本檔</button>
+                    </div>
+                    <div class="panel-body">
+                        <div class="filter-grid">
+                            <div class="field">
+                                <label for="importSemester">匯入學期 <span class="required">*</span></label>
+                                <input type="text" id="importSemester" value="115-1" placeholder="例如 115-1">
+                            </div>
+                            <div class="field span-2">
+                                <label for="importFile">課程資料檔（.csv，UTF-8 或 Big5） <span class="required">*</span></label>
+                                <input type="file" id="importFile" accept=".csv,text/csv">
+                            </div>
+                            <div class="actions-row">
+                                <button type="button" class="btn" id="previewImport">預覽並檢查</button>
+                            </div>
+                        </div>
+                        <p class="hint">第一列為欄位名稱。必填：課程名稱、開課系所、學分、課別（專業必修(系所)、專業選修(系所)、通識必修(通識)、通識選修(通識)）；其他欄位：課號、英文名稱、部別、年級、開課班級、授課教師、上課週次、上課時間（例：二 3-4、四 1）、教室、修課人數、課程摘要、修課限制。</p>
+                    </div>
+                </div>
+
+                <div class="panel fill" id="importPreview" hidden>
+                    <div class="panel-head">
+                        <h2 id="importSummary">匯入預覽</h2>
+                        <div class="actions-row">
+                            <button type="button" class="btn btn-outline" id="cancelImport">取消</button>
+                            <button type="button" class="btn" id="confirmImport">確認匯入</button>
+                        </div>
+                    </div>
+                    <div class="panel-scroll">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th class="num">列</th>
+                                    <th>課號</th>
+                                    <th>課程名稱</th>
+                                    <th>開課系所</th>
+                                    <th>開課班級</th>
+                                    <th>授課教師</th>
+                                    <th class="num">學分</th>
+                                    <th>課別</th>
+                                    <th>上課時間</th>
+                                    <th>教室</th>
+                                    <th>檢查結果</th>
+                                </tr>
+                            </thead>
+                            <tbody id="importPreviewBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================== 3. 帳號管理 ===================== -->
+            <section id="user-manage" class="page-section">
+                <form class="panel no-shrink" id="userSearchForm">
+                    <div class="panel-body filter-grid">
+                        <div class="field">
+                            <label for="uRole">身分</label>
+                            <select id="uRole">
+                                <option value="">全部</option>
+                                <option value="student">學生</option>
+                                <option value="admin">管理者</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="uActive">狀態</label>
+                            <select id="uActive">
+                                <option value="">全部</option>
+                                <option value="true">啟用</option>
+                                <option value="false">停用</option>
+                            </select>
+                        </div>
+                        <div class="field span-2">
+                            <label for="uKeyword">關鍵字</label>
+                            <input type="text" id="uKeyword" placeholder="帳號、姓名、系所或電子郵件">
+                        </div>
+                        <div class="actions-row">
+                            <button type="submit" class="btn">查詢</button>
+                            <button type="reset" class="btn btn-outline">清除</button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="result-row no-shrink">
+                    <h2 class="result-title" id="userCount" aria-live="polite">帳號列表：共 0 筆</h2>
+                    <button type="button" class="btn btn-sm" id="openAddUser">＋ 新增帳號</button>
+                </div>
+                <div class="table-wrap fill">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>帳號</th>
+                                <th>姓名</th>
+                                <th>身分</th>
+                                <th>系所</th>
+                                <th>電子郵件</th>
+                                <th>狀態</th>
+                                <th>最後登入</th>
+                                <th class="num">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userBody"></tbody>
+                    </table>
+                </div>
+                <div class="bottom-bar"><div class="pagination" id="userPagination"></div></div>
+            </section>
+
+            <!-- ===================== 4. 個人帳號 ===================== -->
+            <section id="account" class="page-section is-scroll">
+                <div class="notice is-danger" id="mustChangeNotice" hidden>您的密碼已被重設，請先修改密碼。</div>
+                <div class="two-col">
+                    <div>
+                        <div class="panel">
+                            <div class="panel-head"><h2>基本資料</h2></div>
+                            <table class="kv-table">
+                                <tbody>
+                                    <tr><th>帳號</th><td id="accUsername">—</td></tr>
+                                    <tr><th>姓名</th><td id="accName">—</td></tr>
+                                    <tr><th>單位</th><td id="accDepartment">—</td></tr>
+                                    <tr><th>身分</th><td id="accRole">—</td></tr>
+                                    <tr><th>建立時間</th><td id="accCreated">—</td></tr>
+                                    <tr><th>最後登入</th><td id="accLastLogin">—</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <form class="panel" id="profileForm">
+                            <div class="panel-head"><h2>聯絡資料</h2></div>
+                            <div class="panel-body">
+                                <div class="field">
+                                    <label for="accEmail">電子郵件</label>
+                                    <input type="email" id="accEmail" maxlength="100">
+                                </div>
+                                <div class="form-actions"><button type="submit" class="btn">儲存</button></div>
+                            </div>
+                        </form>
+                    </div>
+                    <form class="panel" id="passwordForm" novalidate>
+                        <div class="panel-head"><h2>修改密碼</h2></div>
+                        <div class="panel-body">
+                            <div class="field">
+                                <label for="pwdCurrent">目前密碼</label>
+                                <input type="password" id="pwdCurrent" autocomplete="current-password" required>
+                            </div>
+                            <div class="field">
+                                <label for="pwdNew">新密碼</label>
+                                <input type="password" id="pwdNew" autocomplete="new-password" required>
+                                <span class="hint">至少 8 個字，需同時包含英文字母與數字</span>
+                            </div>
+                            <div class="field">
+                                <label for="pwdConfirm">確認新密碼</label>
+                                <input type="password" id="pwdConfirm" autocomplete="new-password" required>
+                            </div>
+                            <p class="form-message" id="passwordMessage" role="alert"></p>
+                            <div class="form-actions"><button type="submit" class="btn">更新密碼</button></div>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 新增／編輯課程 -->
+    <div class="modal" id="courseModal" role="dialog" aria-modal="true" aria-labelledby="courseModalTitle" data-locked>
+        <form class="modal-dialog is-wide" id="courseForm" novalidate>
+            <div class="modal-head">
+                <div>
+                    <h2 id="courseModalTitle">新增課程</h2>
+                    <span class="sub" id="courseModalSub"></span>
+                </div>
+                <button type="button" class="modal-close" data-close-modal="courseModal" aria-label="關閉">&times;</button>
+            </div>
+            <div class="modal-body form-grid cols-3">
+                <!-- name 屬性就是後端 API 的欄位名稱 -->
+                <div class="field"><label for="ceName">課程名稱 <span class="required">*</span></label><input type="text" id="ceName" name="name" maxlength="100" required></div>
+                <div class="field"><label for="ceNameEn">英文名稱</label><input type="text" id="ceNameEn" name="name_en" maxlength="200"></div>
+                <div class="field"><label for="ceCourseNo">課號</label><input type="text" id="ceCourseNo" name="course_no" maxlength="30" placeholder="科目代號，例如 1855"></div>
+                <div class="field"><label for="ceSemester">學期 <span class="required">*</span></label><input type="text" id="ceSemester" name="semester" placeholder="例如 115-1" required></div>
+                <div class="field"><label for="ceDepartment">開課系所 <span class="required">*</span></label><input type="text" id="ceDepartment" name="department" list="departmentList" maxlength="50" required></div>
+                <div class="field">
+                    <label for="ceDivision">部別</label>
+                    <select id="ceDivision" name="division">
+                        <option value="">（未設定）</option>
+                        <option value="日間部">日間部</option>
+                        <option value="進修部(夜間部)">進修部(夜間部)</option>
+                    </select>
+                </div>
+                <div class="field"><label for="ceGrade">年級</label><input type="number" id="ceGrade" name="grade" min="1" max="7"></div>
+                <div class="field"><label for="ceClass">開課班級</label><input type="text" id="ceClass" name="class_name" maxlength="30" placeholder="例如 資日四30"></div>
+                <div class="field"><label for="ceTeachers">授課教師</label><input type="text" id="ceTeachers" name="teachers" maxlength="200" placeholder="多位請用「、」分隔"></div>
+                <div class="field"><label for="ceCredits">學分 <span class="required">*</span></label><input type="number" id="ceCredits" name="credits" min="0" max="30" required></div>
+                <div class="field">
+                    <label for="ceCategory">課別 <span class="required">*</span></label>
+                    <select id="ceCategory" name="category" required>
+                        <option value="專業必修(系所)">專業必修(系所)</option>
+                        <option value="專業選修(系所)">專業選修(系所)</option>
+                        <option value="通識必修(通識)">通識必修(通識)</option>
+                        <option value="通識選修(通識)">通識選修(通識)</option>
+                    </select>
+                    <span class="hint">必修／選修會依課別自動判斷</span>
+                </div>
+                <div class="field">
+                    <label for="ceTime">上課時間</label>
+                    <input type="text" id="ceTime" name="time_text" placeholder="例如 二 3-4、四 1,6-7">
+                    <span class="hint">星期 + 空白 + 節次（1～14），多個時段用「、」分隔</span>
+                </div>
+                <div class="field">
+                    <label for="ceWeeks">上課週次</label>
+                    <input type="text" id="ceWeeks" name="weeks" placeholder="全18週">
+                    <span class="hint">例如 全18週、第1~9週、第1,3,5週</span>
+                </div>
+                <div class="field"><label for="ceRoom">教室</label><input type="text" id="ceRoom" name="classroom" placeholder="例如 F601、G209"></div>
+                <div class="field"><label for="ceEnrolled">修課人數</label><input type="number" id="ceEnrolled" name="enrolled" min="0" max="1000"></div>
+                <div class="field full"><label for="ceRestriction">課表備註／修課限制</label><textarea id="ceRestriction" name="restriction" maxlength="1000"></textarea></div>
+                <div class="field full"><label for="ceSummary">課程摘要</label><textarea id="ceSummary" name="summary" maxlength="3000"></textarea></div>
+                <p class="form-message is-error full" id="courseFormMessage" role="alert"></p>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-outline" data-close-modal="courseModal">取消</button>
+                <button type="submit" class="btn">儲存</button>
+            </div>
+        </form>
+        <datalist id="departmentList"></datalist>
+    </div>
+
+    <!-- 新增／編輯帳號 -->
+    <div class="modal" id="userModal" role="dialog" aria-modal="true" aria-labelledby="userModalTitle" data-locked>
+        <form class="modal-dialog" id="userForm" novalidate>
+            <div class="modal-head">
+                <h2 id="userModalTitle">新增帳號</h2>
+                <button type="button" class="modal-close" data-close-modal="userModal" aria-label="關閉">&times;</button>
+            </div>
+            <div class="modal-body form-grid">
+                <div class="field"><label for="ufUsername">帳號 <span class="required">*</span></label><input type="text" id="ufUsername" maxlength="50" placeholder="英文、數字、. _ -"></div>
+                <div class="field">
+                    <label for="ufRole">身分 <span class="required">*</span></label>
+                    <select id="ufRole">
+                        <option value="student">學生</option>
+                        <option value="admin">管理者</option>
+                    </select>
+                </div>
+                <div class="field"><label for="ufName">姓名</label><input type="text" id="ufName" maxlength="30"></div>
+                <div class="field"><label for="ufDepartment">系所／單位</label><input type="text" id="ufDepartment" list="departmentList" maxlength="50"></div>
+                <div class="field full"><label for="ufEmail">電子郵件</label><input type="email" id="ufEmail" maxlength="100"></div>
+                <div class="field full" id="ufPasswordField">
+                    <label for="ufPassword">初始密碼 <span class="required">*</span></label>
+                    <input type="password" id="ufPassword" autocomplete="new-password">
+                    <span class="hint">至少 8 個字並含英文與數字；對方第一次登入時必須修改</span>
+                </div>
+                <p class="form-message is-error full" id="userFormMessage" role="alert"></p>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-outline" data-close-modal="userModal">取消</button>
+                <button type="submit" class="btn">儲存</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- 重設密碼 -->
+    <div class="modal" id="resetModal" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+        <form class="modal-dialog is-narrow" id="resetForm" novalidate>
+            <div class="modal-head">
+                <h2 id="resetTitle">重設密碼</h2>
+                <button type="button" class="modal-close" data-close-modal="resetModal" aria-label="關閉">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="resetTarget" class="confirm-message"></p>
+                <div class="field">
+                    <label for="resetPassword">臨時密碼</label>
+                    <input type="password" id="resetPassword" autocomplete="new-password">
+                    <span class="hint">至少 8 個字並含英文與數字；對方會被登出，下次登入必須修改密碼</span>
+                </div>
+                <p class="form-message is-error" id="resetMessage" role="alert"></p>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-outline" data-close-modal="resetModal">取消</button>
+                <button type="submit" class="btn">重設</button>
+            </div>
+        </form>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/common.js"></script>
+    <script src="js/admin.js"></script>
+</body>
+</html>
