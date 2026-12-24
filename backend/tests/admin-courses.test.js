@@ -4,13 +4,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-// 會改到課程資料，所以複製一份 courses.db 來測，不能動到真的
+// 課程資料庫在記憶體中，測試怎麼改都不會動到 courses.json；app.db 用暫存檔
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cms-admin-courses-test-'));
-const sourceCourseDb = ['../../database/courses.db', '../../courses.db']
-  .map((p) => path.resolve(__dirname, p))
-  .find((p) => fs.existsSync(p));
-fs.copyFileSync(sourceCourseDb, path.join(tmpDir, 'courses.db'));
-process.env.COURSE_DB_PATH = path.join(tmpDir, 'courses.db');
 process.env.APP_DB_PATH = path.join(tmpDir, 'app.db');
 process.env.SESSION_SECRET = 'test-secret-'.padEnd(40, 'x');
 
@@ -46,17 +41,12 @@ const NEW_COURSE = {
   semester: '115-1',
   department: '資訊管理系',
   credits: 2,
-  course_type: '選修',
+  category: '專業選修(系所)',
   time_text: '二 3-4、四 1',
   classroom: 'F601、G209',
 };
 
 before(async () => {
-  // 資料表直接用資料組 init_app_db.py 裡的 SQL，兩邊才不會不一樣
-  const py = fs.readFileSync(path.resolve(__dirname, '../../database/init_app_db.py'), 'utf8');
-  appDb.exec(py.match(/SCHEMA_SQL = """([\s\S]*?)"""/)[1]);
-  appDb.exec(`INSERT INTO buildings VALUES (5, '教學大樓', 'G', 58.5, 40.5), (6, '學思樓', 'F', 43.5, 36.5)`);
-
   const insert = appDb.prepare('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)');
   insert.run('boss', await hashPassword('boss-pass-123'), 'admin');
   insert.run('stu1', await hashPassword('stu1-pass-123'), 'student');
@@ -105,11 +95,11 @@ test('新增課程：回 201，id 是 A 開頭，時段和教室都建好，查�
     { weekday: 4, start_period: 1, end_period: 1 },
   ]);
 
-  // 記在 app.db，重建 courses.db 之後才會加回來
+  assert.equal(res.body.weeks, '全18週', '沒給週次預設全 18 週');
+
+  // 記在 app.db，重建課程資料庫之後才會加回來
   const added = appDb.prepare('SELECT data FROM added_courses WHERE course_id = ?').get(res.body.id);
   assert.equal(JSON.parse(added.data).name, '測試新課程');
-  const room = appDb.prepare('SELECT building_id, floor FROM classrooms WHERE code = ?').get('F601');
-  assert.deepEqual({ ...room }, { building_id: 6, floor: 6 });
 
   const detail = await call('GET', `/api/courses/${res.body.id}`);
   assert.equal(detail.status, 200);
@@ -121,12 +111,16 @@ test('新增課程：格式錯誤回 400，不會新增', async () => {
   const bad = [
     { ...NEW_COURSE, name: '' },
     { ...NEW_COURSE, credits: 'abc' },
-    { ...NEW_COURSE, course_type: '通識' },
+    { ...NEW_COURSE, category: '通識' },
+    { ...NEW_COURSE, course_type: '必修' },
     { ...NEW_COURSE, time_text: '星期二 第三節' },
     { ...NEW_COURSE, time_text: '二 99' },
     { ...NEW_COURSE, time_text: '二 13-15' },
     { ...NEW_COURSE, id: 'X1' },
-    { ...NEW_COURSE, name: '長'.repeat(201) },
+    { ...NEW_COURSE, name: '長'.repeat(101) },
+    { ...NEW_COURSE, weeks: '第0~20週' },
+    { ...NEW_COURSE, semester: '115學年' },
+    { ...NEW_COURSE, division: '夜校' },
     (({ semester, ...rest }) => rest)(NEW_COURSE),
     [NEW_COURSE],
   ];
@@ -165,7 +159,7 @@ test('修改課程：錯誤情況', async () => {
     [`/api/admin/courses/${existingId}`, { name: null }, 400, 'VALIDATION_ERROR'],
     [`/api/admin/courses/${existingId}`, { time_text: '五 15' }, 400, 'VALIDATION_ERROR'],
     [`/api/admin/courses/${existingId}`, { id: 'X1' }, 400, 'VALIDATION_ERROR'],
-    [`/api/admin/courses/${existingId}`, { summary: '長'.repeat(2001) }, 400, 'VALIDATION_ERROR'],
+    [`/api/admin/courses/${existingId}`, { summary: '長'.repeat(3001) }, 400, 'VALIDATION_ERROR'],
     ['/api/admin/courses/not-exist-999', { teachers: 'x' }, 404, 'NOT_FOUND'],
     ['/api/admin/courses/bad%20id', { teachers: 'x' }, 400, 'VALIDATION_ERROR'],
   ];
@@ -199,4 +193,48 @@ test('刪除管理者新增的課：從 added_courses 拿掉，不用記在 dele
   assert.equal(res.status, 200);
   assert.equal(appDb.prepare('SELECT COUNT(*) AS n FROM added_courses WHERE course_id = ?').get(created.id).n, 0);
   assert.equal(appDb.prepare('SELECT COUNT(*) AS n FROM deleted_courses WHERE course_id = ?').get(created.id).n, 0);
+});
+
+test('修改上課週次：週次遮罩跟著更新', async () => {
+  const id = courseDb.prepare("SELECT id FROM courses WHERE weeks = '全18週' LIMIT 1").get().id;
+  const res = await call('PATCH', `/api/admin/courses/${id}`, { body: { weeks: '第1~3,5週' } });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.weeks, '第1~3,5週');
+  assert.equal(res.body.weeks_mask, 0b10111);
+});
+
+test('批次匯入：dry_run 只檢查，正式匯入會略過錯誤的列', async () => {
+  const rows = [
+    { ...NEW_COURSE, name: '匯入課程一' },
+    { ...NEW_COURSE, name: '匯入課程二', weeks: '第1~9週' },
+    { ...NEW_COURSE, name: '', credits: 2 },
+  ];
+  const before = courseDb.prepare('SELECT COUNT(*) AS n FROM courses').get().n;
+
+  const dry = await call('POST', '/api/admin/courses/import?dry_run=1', { body: { rows } });
+  assert.equal(dry.status, 200);
+  assert.deepEqual({ ...dry.body, errors: dry.body.errors.map((e) => e.row) }, { total: 3, valid: 2, imported: 0, errors: [3] });
+  assert.equal(courseDb.prepare('SELECT COUNT(*) AS n FROM courses').get().n, before, 'dry_run 不寫入');
+
+  const real = await call('POST', '/api/admin/courses/import', { body: { rows } });
+  assert.equal(real.body.imported, 2);
+  assert.equal(courseDb.prepare('SELECT COUNT(*) AS n FROM courses').get().n, before + 2);
+
+  const student403 = await call('POST', '/api/admin/courses/import', { body: { rows }, cookie: student });
+  assert.equal(student403.status, 403);
+  const empty = await call('POST', '/api/admin/courses/import', { body: { rows: [] } });
+  assert.equal(empty.status, 400);
+});
+
+test('重建課程資料庫時，管理者的新增、修改、刪除都會套回去', () => {
+  const { buildCourseDb } = require('../../database/build');
+  const { db } = buildCourseDb(appDb);
+  const count = (sql, ...p) => db.prepare(sql).get(...p).n;
+  assert.equal(count('SELECT COUNT(*) AS n FROM courses WHERE id = ?', existingId), 0, '刪除的課不會復活');
+  assert.equal(count("SELECT COUNT(*) AS n FROM courses WHERE name LIKE '匯入課程%'"), 2, '新增 / 匯入的課會加回來');
+  assert.equal(
+    count('SELECT COUNT(*) AS n FROM courses WHERE id = ? AND weeks = ?', ...[courseDb.prepare("SELECT id FROM courses WHERE weeks = '第1~3,5週'").get().id, '第1~3,5週']),
+    1, '修改的欄位會套回去',
+  );
+  db.close();
 });

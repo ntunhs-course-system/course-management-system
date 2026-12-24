@@ -129,7 +129,7 @@ test('沒登入不能用 /api/auth/me', async () => {
 });
 
 test('沒登入不能用課程 API', async () => {
-  for (const url of ['/api/courses', '/api/courses/departments', '/api/courses/abc']) {
+  for (const url of ['/api/courses', '/api/courses/filters', '/api/courses/abc']) {
     assert.equal((await call('GET', url)).status, 401, url);
   }
 });
@@ -140,8 +140,17 @@ test('課程查詢：關鍵字、篩選、分頁', async () => {
   assert.ok(all.body.total > 1000);
   assert.equal(all.body.items.length, 5);
 
-  const req = await get(`/api/courses?semester=115-1&course_type=${encodeURIComponent('必修')}&weekday=2&page_size=50`);
-  assert.equal(req.status, 200);
+  // 多選：兩個系所 + 兩個年級（同一條件內是「或」，不同條件之間是「且」）
+  const depts = encodeURIComponent('資訊管理系,護理系');
+  const multi = await get(`/api/courses?semester=115-1&department=${depts}&grade=1,2&page_size=100`);
+  assert.equal(multi.status, 200);
+  assert.ok(multi.body.total > 0);
+  assert.ok(multi.body.items.every((c) => ['資訊管理系', '護理系'].includes(c.department) && [1, 2].includes(c.grade)));
+  const countOf = async (dept) => (await get(`/api/courses?semester=115-1&department=${encodeURIComponent(dept)}&grade=1,2`)).body.total;
+  assert.equal(multi.body.total, (await countOf('資訊管理系')) + (await countOf('護理系')));
+
+  // 必修／選修由課別自動算出
+  const req = await get(`/api/courses?semester=115-1&category=${encodeURIComponent('專業必修(系所)')}&weekday=2&page_size=50`);
   assert.ok(req.body.items.every((c) => c.course_type === '必修'));
 
   const kw = await get(`/api/courses?semester=115-1&keyword=${encodeURIComponent('資訊')}`);
@@ -151,7 +160,7 @@ test('課程查詢：關鍵字、篩選、分頁', async () => {
 test('課程查詢：參數格式錯誤回 400，關鍵字 % 不會變萬用字元', async () => {
   assert.equal((await get('/api/courses?semester=115-1&weekday=9')).status, 400);
   assert.equal((await get('/api/courses?semester=115-1&page_size=999')).status, 400);
-  assert.equal((await get('/api/courses?semester=115-1&course_type=abc')).status, 400);
+  assert.equal((await get('/api/courses?semester=115-1&grade=1,abc')).status, 400);
   const pct = await get('/api/courses?semester=115-1&keyword=%25');
   assert.equal(pct.status, 200);
   assert.equal(pct.body.total, 0);
@@ -159,7 +168,7 @@ test('課程查詢：參數格式錯誤回 400，關鍵字 % 不會變萬用字�
   assert.equal(inj.body.total, 0);
 });
 
-test('單一課程與系所清單', async () => {
+test('單一課程與查詢條件選項', async () => {
   const list = await get('/api/courses?semester=115-1&page_size=1');
   const id = list.body.items[0].id;
   const one = await get(`/api/courses/${encodeURIComponent(id)}`);
@@ -168,18 +177,21 @@ test('單一課程與系所清單', async () => {
 
   assert.equal((await get('/api/courses/does-not-exist')).status, 404);
 
-  const depts = await get('/api/courses/departments?semester=115-1');
-  assert.ok(depts.body.length > 0);
+  const filters = await get('/api/courses/filters?semester=115-1');
+  assert.equal(filters.status, 200);
+  assert.ok(filters.body.departments.includes('資訊管理系'));
+  assert.ok(filters.body.categories.length > 0);
 });
 
 test('一定要指定學期，學期清單可以查', async () => {
   assert.equal((await get('/api/courses')).status, 400);
   assert.equal((await get('/api/courses?semester=')).status, 400);
-  assert.equal((await get('/api/courses/departments')).status, 400);
 
-  const sems = await get('/api/courses/semesters');
-  assert.equal(sems.status, 200);
-  assert.ok(sems.body.includes('115-1'));
+  // 沒指定學期時，選項以最新的學期為準
+  const filters = await get('/api/courses/filters');
+  assert.equal(filters.status, 200);
+  assert.ok(filters.body.semesters.includes('115-1'));
+  assert.equal(filters.body.semester, filters.body.semesters[0]);
 
   const none = await get('/api/courses?semester=999-9');
   assert.equal(none.status, 200);
@@ -236,7 +248,7 @@ test('課程比較：參數錯誤回 400', async () => {
     '/api/courses/compare',
     '/api/courses/compare?ids=',
     '/api/courses/compare?ids=,,',
-    '/api/courses/compare?ids=1,2,3,4,5,6',
+    '/api/courses/compare?ids=1,2,3,4',
     `/api/courses/compare?ids=${encodeURIComponent("1' OR '1")}`,
     '/api/courses/compare?ids=a&ids=b',
   ]) {
@@ -244,6 +256,75 @@ test('課程比較：參數錯誤回 400', async () => {
     assert.equal(r.status, 400, url);
     assert.equal(r.body.error.code, 'VALIDATION_ERROR', url);
   }
+});
+
+test('課程查詢：節次、課別篩選與課號查詢', async () => {
+  const p = await get('/api/courses?semester=115-1&weekday=1&period=13&page_size=50');
+  assert.equal(p.status, 200);
+  assert.ok(p.body.total > 0);
+  for (const c of p.body.items) {
+    const one = await get(`/api/courses/${c.id}`);
+    assert.ok(one.body.timeslots.some((t) => t.weekday === 1 && t.start_period <= 13 && t.end_period >= 13), c.id);
+  }
+  assert.equal((await get('/api/courses?semester=115-1&period=15')).status, 400);
+
+  const cat = await get(`/api/courses?semester=115-1&category=${encodeURIComponent('通識必修(通識)')}&page_size=50`);
+  assert.ok(cat.body.total > 0);
+  assert.ok(cat.body.items.every((c) => c.category === '通識必修(通識)'));
+
+  // 課號就是 Excel 的科目代號，可以直接查到
+  const no = await get('/api/courses?semester=115-1&keyword=1078');
+  assert.ok(no.body.items.some((c) => c.course_no === '1078' && c.name === '人文與社會科學統計'));
+
+  // 多選星期 + 節次：星期一或三、第 1 節
+  const wp = await get('/api/courses?semester=115-1&weekday=1,3&period=1&page_size=100');
+  for (const c of wp.body.items) {
+    const one = await get(`/api/courses/${c.id}`);
+    assert.ok(one.body.timeslots.some((t) => [1, 3].includes(t.weekday) && t.start_period <= 1), c.id);
+  }
+});
+
+test('課程資料：課號都是 4 碼的科目代號', async () => {
+  const { courseDb } = require('../db');
+  const rows = courseDb.prepare('SELECT course_no FROM courses').all();
+  assert.ok(rows.every((r) => /^\d{4}$/.test(r.course_no)));
+});
+
+test('查詢結果標示是否已預選、是否衝堂、是否停開', async () => {
+  // reader 預選一門星期二 3-4 節、全 18 週的課
+  const base = (await get(`/api/courses?semester=115-1&keyword=${encodeURIComponent('人文與社會科學統計')}`)).body.items[0];
+  const add = await call('POST', '/api/wishlist', { cookie: readerCookie, body: { course_id: base.id } });
+  assert.equal(add.status, 201);
+
+  const same = await get(`/api/courses/${base.id}`);
+  assert.equal(same.body.in_wishlist, true);
+  assert.equal(same.body.conflict, false, '自己不會跟自己衝堂');
+
+  const tue = await get('/api/courses?semester=115-1&weekday=2&period=3&page_size=50');
+  const others = tue.body.items.filter((c) => c.id !== base.id);
+  assert.ok(others.length > 0 && others.every((c) => c.conflict), '同時段的其他課都標示衝堂');
+
+  const cancelled = await get(`/api/courses?semester=115-1&keyword=${encodeURIComponent('論文寫作與評論')}`);
+  const stopped = cancelled.body.items.find((c) => c.restriction && c.restriction.includes('停開'));
+  assert.ok(stopped && stopped.cancelled);
+  const addStopped = await call('POST', '/api/wishlist', { cookie: readerCookie, body: { course_id: stopped.id } });
+  assert.equal(addStopped.status, 400, '停開的課不能加入預選');
+
+  await call('DELETE', '/api/wishlist', { cookie: readerCookie });
+});
+
+test('單週、雙週上課的課程同時段不算衝堂', async () => {
+  // 嬰幼兒遊戲（單週）與 嬰幼兒教保政策與法規（雙週）都在星期六 1-4 節
+  const find = async (name) => (await get(`/api/courses?semester=115-1&keyword=${encodeURIComponent(name)}`)).body.items
+    .find((c) => c.time_text === '六 1-4');
+  const odd = await find('嬰幼兒遊戲');
+  const even = await find('嬰幼兒教保政策與法規');
+  assert.ok(odd && even);
+  await call('POST', '/api/wishlist', { cookie: readerCookie, body: { course_id: odd.id } });
+  const res = await call('POST', '/api/wishlist', { cookie: readerCookie, body: { course_id: even.id } });
+  assert.deepEqual(res.body.conflicts, []);
+  assert.ok(res.body.items.every((c) => c.has_conflict === false));
+  await call('DELETE', '/api/wishlist', { cookie: readerCookie });
 });
 
 // 會把 admin1 鎖 15 分鐘，所以放最後

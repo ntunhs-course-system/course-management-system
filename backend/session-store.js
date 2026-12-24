@@ -1,7 +1,10 @@
+/**
+ * 登入狀態（session）存在 app.db 的 sessions 表，伺服器重開後大家不用重新登入。
+ * （express-session 預設的 MemoryStore 重開就清空，官方也說不能用在正式環境）
+ */
 const session = require('express-session');
 
-// 把登入狀態存在 app.db，伺服器重開後大家不用重新登入
-// （express-session 預設的 MemoryStore 重開就清空，官方也說不能用在正式環境）
+// 每 15 分鐘清一次過期資料；cookie 沒有到期時間時預設保留 1 天
 const CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
 const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -31,11 +34,13 @@ class SqliteSessionStore extends session.Store {
     this.timer.unref();
   }
 
+  /** session 的到期時間（毫秒） */
   static expiresOf(sess) {
     const expires = sess && sess.cookie && sess.cookie.expires;
     return expires ? new Date(expires).getTime() : Date.now() + DEFAULT_TTL_MS;
   }
 
+  /** 刪掉已過期的登入狀態 */
   cleanup() {
     try {
       this.cleanupStmt.run(Date.now());
@@ -44,6 +49,7 @@ class SqliteSessionStore extends session.Store {
     }
   }
 
+  // 以下 get / set / touch / destroy 是 express-session 規定要實作的方法
   get(sid, cb) {
     try {
       const row = this.getStmt.get(sid, Date.now());

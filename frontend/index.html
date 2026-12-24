@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系統登入｜北護課程查詢系統</title>
+    <!-- 先套用深淺色主題，避免畫面閃爍 -->
+    <script src="js/theme.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="login-page">
+
+    <header class="topbar">
+        <div class="topbar-logo">課程查詢系統</div>
+        <div class="topbar-user">
+            <span>國立臺北護理健康大學</span>
+            <button type="button" class="theme-toggle" data-theme-toggle>☾ 深色模式</button>
+        </div>
+    </header>
+
+    <main class="login-main">
+        <section class="login-card" aria-labelledby="loginTitle">
+            <div class="panel-head">
+                <h1 id="loginTitle" class="login-title">系統登入</h1>
+            </div>
+
+            <form id="loginForm" novalidate>
+                <div class="field">
+                    <label for="account">帳號</label>
+                    <input type="text" id="account" autocomplete="username" placeholder="學號或教職員帳號" required>
+                </div>
+
+                <div class="field">
+                    <label for="password">密碼</label>
+                    <input type="password" id="password" autocomplete="current-password" required>
+                </div>
+
+                <!-- 驗證碼只是前端的防呆，真正的帳密驗證與錯誤次數限制在後端 -->
+                <div class="field">
+                    <label for="captcha">驗證碼</label>
+                    <div class="captcha-row">
+                        <input type="text" id="captcha" maxlength="4" inputmode="numeric" placeholder="請輸入右側 4 碼數字" required>
+                        <div class="captcha-code" id="captchaCode" aria-label="驗證碼">0000</div>
+                        <button type="button" class="btn btn-outline btn-sm" id="refreshCaptcha" aria-label="重新產生驗證碼">↻</button>
+                    </div>
+                </div>
+
+                <div class="login-options">
+                    <label><input type="checkbox" id="rememberAccount"> 記住帳號</label>
+                    <button type="button" class="link-like" id="forgotPassword">忘記密碼？</button>
+                </div>
+
+                <button type="submit" class="btn">登入</button>
+                <p class="form-message" id="loginMessage" role="alert" aria-live="polite"></p>
+
+                <p class="demo-hint">示範帳號：學生 <strong>student / Student1234</strong>，管理者 <strong>admin / Admin1234</strong></p>
+            </form>
+        </section>
+    </main>
+
+    <footer class="site-footer">© 2026 國立臺北護理健康大學 課程查詢系統（系統分析與設計課程專題 DEMO）</footer>
+
+    <script src="js/api.js"></script>
+    <script src="js/common.js"></script>
+    <script src="js/login.js"></script>
+</body>
+</html>
