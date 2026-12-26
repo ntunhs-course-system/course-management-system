@@ -15,8 +15,10 @@ const {
   BCRYPT_ROUNDS, MAX_USERNAME_LENGTH,
 } = require('../middleware/auth');
 const { sendError } = require('../utils/errors');
-
+const { issueCsrfToken } = require('../middleware/csrf');
 const router = express.Router();
+// 取得 CSRF Token，供前端發送修改資料的請求時使用
+router.get('/csrf', issueCsrfToken);
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
