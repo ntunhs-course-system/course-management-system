@@ -69,7 +69,8 @@ if (!loginCookie) {
 }
 
 cookie = loginCookie.split(';')[0];
-
+});
+  
   // 原本的清理程式碼，完整保留
 after(() => {
   server.close();
