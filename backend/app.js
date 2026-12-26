@@ -10,6 +10,7 @@ const session = require('express-session');
 const helmet = require('helmet');
 const { loginRequired, adminOnly } = require('./middleware/auth');
 const { sendError } = require('./utils/errors');
+const { csrfProtection } = require('./middleware/csrf');
 const { ValidationError, NotFoundError, AuthorizationError } = require('../database/errors');
 const { appDb } = require('./db');
 const { SqliteSessionStore } = require('./session-store');
@@ -47,7 +48,8 @@ function createApp() {
     rolling: true, // 有操作就延長，2 小時沒有任何請求才逾時
     cookie: { httpOnly: true, sameSite: 'lax', secure: isProd, maxAge: 2 * 60 * 60 * 1000 },
   }));
-
+// 全部 API 的 CSRF 防護
+app.use('/api', csrfProtection);
   // ---------- API ----------
   app.get('/api/health', (req, res) => res.json({ ok: true }));
   app.use('/api/auth', require('./routes/auth'));
