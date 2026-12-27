@@ -18,6 +18,7 @@ const ERROR_CODES = {
   ACCOUNT_DISABLED: '帳號已被停用',
   // 403 沒權限
   FORBIDDEN: '沒有權限',
+  CSRF_INVALID: 'CSRF 驗證失敗，請重新取得驗證碼',
   // 404 找不到
   NOT_FOUND: '找不到資料',
   API_NOT_FOUND: '找不到這個 API',
