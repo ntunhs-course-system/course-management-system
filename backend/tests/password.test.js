@@ -16,16 +16,49 @@ let server;
 let base;
 
 async function call(method, url, { body, cookie } = {}) {
+  let requestCookie = cookie;
+  let csrfToken;
+
+  const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+  // 非安全方法先取得 CSRF Token
+  if (!safeMethods.has(method.toUpperCase())) {
+    const csrfRes = await fetch(base + '/api/auth/csrf', {
+      headers: requestCookie ? { Cookie: requestCookie } : {},
+    });
+
+    const csrfBody = await csrfRes.json();
+
+    if (!csrfRes.ok || !csrfBody.csrfToken) {
+      throw new Error('無法取得 CSRF Token');
+    }
+
+    csrfToken = csrfBody.csrfToken;
+
+    // 如果取得 Token 時建立或更新了 Session，保存 Cookie
+    const csrfSetCookie = csrfRes.headers.get('set-cookie');
+    if (csrfSetCookie) {
+      requestCookie = csrfSetCookie.split(';')[0];
+    }
+  }
+
   const res = await fetch(base + url, {
     method,
     headers: {
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...(cookie ? { Cookie: cookie } : {}),
+      ...(requestCookie ? { Cookie: requestCookie } : {}),
+      ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+
   const setCookie = res.headers.get('set-cookie');
-  return { status: res.status, body: await res.json(), cookie: setCookie && setCookie.split(';')[0] };
+
+  return {
+    status: res.status,
+    body: await res.json(),
+    cookie: setCookie ? setCookie.split(';')[0] : requestCookie,
+  };
 }
 
 const login = async (username, password) => (await call('POST', '/api/auth/login', { body: { username, password } })).cookie;
