@@ -4,7 +4,10 @@
 
 - 所有 API 都在 `/api` 底下，資料格式是 JSON。
 - 登入用 cookie（`sid`）。前端與 API 由同一個伺服器提供，瀏覽器會自動帶 cookie。
-- 除了 `GET /api/health`、`POST /api/auth/login`、`POST /api/auth/logout`，**其他 API 都要先登入**。
+- 除了 `GET /api/health`、`GET /api/auth/csrf`、`POST /api/auth/login`、`POST /api/auth/logout`，**其他 API 都要先登入**。
+- 所有 `POST`、`PUT`、`PATCH`、`DELETE` 請求都必須在 `X-CSRF-Token` Header 帶入有效的 CSRF Token。
+- 修改資料前，先呼叫 `GET /api/auth/csrf` 取得目前 Session 對應的 Token。
+- API 全域請求限制：每 15 分鐘最多 600 次；資料異動請求另外限制每 15 分鐘最多 120 次。
 - 登入狀態 2 小時沒有任何請求就會逾時（有操作會自動延長）。
 - 前端統一透過 `frontend/js/api.js` 呼叫，回傳的欄位名稱與本文件相同。
 
@@ -26,6 +29,7 @@
 | 401 | `INVALID_CREDENTIALS` | 帳號或密碼錯誤（帳號不存在、停用也回這個） |
 | 401 | `NOT_LOGGED_IN` / `SESSION_EXPIRED` / `ACCOUNT_DISABLED` | 沒登入 / 逾時 / 被停用（前端會自動跳回登入頁） |
 | 403 | `FORBIDDEN` | 沒有權限（例如學生呼叫管理者 API） |
+| 403 | `CSRF_INVALID` | CSRF Token 缺少或驗證失敗 |
 | 404 | `NOT_FOUND` / `API_NOT_FOUND` | 找不到資料 / 找不到這個 API |
 | 409 | `USERNAME_TAKEN` | 帳號已存在（不分大小寫） |
 | 413 | `PAYLOAD_TOO_LARGE` | 傳送的資料太大 |
@@ -35,9 +39,9 @@
 ---
 
 ## 登入與個人帳號 `/api/auth`
-
 | 方法 | 路徑 | 說明 |
 |---|---|---|
+| GET | `/csrf` | 取得目前 Session 的 CSRF Token，回傳 `{ csrfToken }` |
 | POST | `/login` | body `{ username, password }` → `{ ok, user }` |
 | POST | `/logout` | 登出 |
 | GET | `/me` | 目前登入的使用者 |
