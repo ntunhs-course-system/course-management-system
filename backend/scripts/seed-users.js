@@ -23,7 +23,7 @@ async function main() {
       continue;
     }
     if (!a.password || [...a.password].length < MIN_PASSWORD_LENGTH || isPasswordTooLong(a.password)) {
-    console.error(`略過帳號建立：密碼需至少 ${MIN_PASSWORD_LENGTH} 個字，且不超過 72 bytes`);
+    console.error('略過帳號建立：密碼格式不符合安全規範');
       process.exitCode = 1;
       continue;
     }
