@@ -14,7 +14,6 @@ const { createApp } = require('../app');
 
 let server;
 let base;
-
 async function call(method, url, { body, cookie } = {}) {
   let requestCookie = cookie;
   let csrfToken;
@@ -35,7 +34,6 @@ async function call(method, url, { body, cookie } = {}) {
 
     csrfToken = csrfBody.csrfToken;
 
-    // 如果取得 Token 時建立或更新了 Session，保存 Cookie
     const csrfSetCookie = csrfRes.headers.get('set-cookie');
     if (csrfSetCookie) {
       requestCookie = csrfSetCookie.split(';')[0];
