@@ -24,7 +24,7 @@ seedDemoUsers()
       console.log(`後端已啟動：http://localhost:${PORT}`);
     });
   })
-  .catch((err) => {
-    console.error('啟動失敗：', err);
-    process.exit(1);
-  });
+.catch(() => {
+  console.error('啟動失敗，請檢查示範帳號設定與資料庫狀態。');
+  process.exit(1);
+});
