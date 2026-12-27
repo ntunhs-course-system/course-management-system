@@ -33,7 +33,7 @@ async function seedDemoUsers() {
     const bad = checkNewPassword(a.password);
     if (bad) throw new Error(`示範帳號 ${a.username} 的密碼不符合規定：${bad[1]}`);
     insert.run(a.username, await hashPassword(a.password), a.role, a.display_name, a.department);
-    console.log(`已建立示範帳號：${a.username} / ${a.password}（${a.role === 'admin' ? '管理者' : '學生'}）`);
+  console.log(`已建立示範帳號（${a.role === 'admin' ? '管理者' : '學生'}）`);
   }
 }
 
