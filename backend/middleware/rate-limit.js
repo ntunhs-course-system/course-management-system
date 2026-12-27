@@ -24,7 +24,7 @@ const apiLimiter = rateLimit({
     return sendError(
       res,
       429,
-      'RATE_LIMIT_EXCEEDED',
+     'TOO_MANY_REQUESTS',
       'API 請求次數過多，請稍後再試'
     );
   },
@@ -45,7 +45,7 @@ const apiWriteLimiter = rateLimit({
     return sendError(
       res,
       429,
-      'RATE_LIMIT_EXCEEDED',
+     'TOO_MANY_REQUESTS',
       '資料異動請求次數過多，請稍後再試'
     );
   },
