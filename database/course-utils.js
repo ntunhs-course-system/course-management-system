@@ -129,23 +129,31 @@ function parseTimeText(text) {
 
   const slots = [];
   for (const part of text.split('、')) {
-    const match = part.trim().match(/^([一二三四五六日七])\s*([\d,\-\s]+)$/u);
-    if (!match) {
+    const value = part.trim();
+    const weekday = DAY_NUM[value[0]];
+    const timeText = value.slice(1).trim();
+
+    // 先確認星期，再驗證節次文字
+    if (!weekday || !timeText || !/^[\d,\-\s]+$/u.test(timeText)) {
       throw new ValidationError(`看不懂的上課時間：「${part.trim()}」（正確例子：二 3-4、四 1,6-7）`);
     }
-    const weekday = DAY_NUM[match[1]];
-    for (const segment of match[2].replace(/\s+/g, '').split(',')) {
+
+    for (const segment of timeText.replace(/\s+/g, '').split(',')) {
       if (!segment) continue;
       const m = segment.match(/^(\d+)(?:-(\d+))?$/);
       if (!m) throw new ValidationError(`節次格式錯誤：${segment}`);
+
       const start = Number(m[1]);
       const end = m[2] === undefined ? start : Number(m[2]);
+
       if (start < 1 || end < start || end > MAX_PERIOD) {
         throw new ValidationError(`節次不合理：${segment}（節次為 1～${MAX_PERIOD}）`);
       }
+
       slots.push([weekday, start, end]);
     }
   }
+
   return slots;
 }
 
