@@ -19,16 +19,16 @@ const exists = appDb.prepare('SELECT 1 FROM users WHERE username = ?');
 async function main() {
   for (const a of accounts) {
     if (exists.get(a.username)) {
-      console.log(`已存在，略過：${a.username}`);
+     console.log('帳號已存在，略過建立');
       continue;
     }
     if (!a.password || [...a.password].length < MIN_PASSWORD_LENGTH || isPasswordTooLong(a.password)) {
-      console.error(`略過 ${a.username}：密碼要 8 個字以上、72 bytes 以內`);
+    console.error(`略過帳號建立：密碼需至少 ${MIN_PASSWORD_LENGTH} 個字，且不超過 72 bytes`);
       process.exitCode = 1;
       continue;
     }
     insertIfMissing.run(a.username, await hashPassword(a.password), a.role);
-    console.log(`已建立帳號：${a.username}（${a.role}）`);
+    console.log('帳號建立完成');
   }
 }
 
