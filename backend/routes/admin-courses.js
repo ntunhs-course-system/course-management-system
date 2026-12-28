@@ -9,6 +9,7 @@
  * 丟出的 ValidationError 在 app.js 轉成 400 VALIDATION_ERROR。
  */
 const express = require('express');
+const { csrfProtection } = require('../middleware/csrf');
 const { courseDb, appDb } = require('../db');
 const { sendError } = require('../utils/errors');
 const { COURSE_ID_RE } = require('../utils/validate');
@@ -24,21 +25,21 @@ function checkId(req, res, next) {
   next();
 }
 
-router.post('/import', (req, res) => {
+router.post('/', csrfProtection, (req, res) => {
   const rows = req.body && req.body.rows;
   const dryRun = req.query.dry_run === '1' || req.query.dry_run === 'true';
   res.json(adminImportCourses(courseDb, appDb, rows, req.user.id, { dryRun }));
 });
 
-router.post('/', (req, res) => {
+router.post('/import', csrfProtection, (req, res) => {
   res.status(201).json(adminCreateCourse(courseDb, appDb, req.body, req.user.id));
 });
 
-router.patch('/:id', checkId, (req, res) => {
+router.patch('/:id', csrfProtection, checkId, (req, res) => {
   res.json(adminUpdateCourse(courseDb, appDb, req.params.id, req.body, req.user.id));
 });
 
-router.delete('/:id', checkId, (req, res) => {
+router.delete('/:id', csrfProtection, checkId, (req, res) => {
   res.json(adminDeleteCourse(courseDb, appDb, req.params.id, req.user.id));
 });
 
