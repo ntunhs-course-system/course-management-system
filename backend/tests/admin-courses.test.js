@@ -20,16 +20,58 @@ let student;
 let existingId; // 來源資料裡本來就有的課
 
 async function call(method, url, { body, cookie = admin } = {}) {
+  const upperMethod = method.toUpperCase();
+  let requestCookie = cookie;
+  let csrfToken;
+
+  // 修改資料的請求，先取得 CSRF Token
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(upperMethod)) {
+    const csrfRes = await fetch(base + '/api/auth/csrf', {
+      headers: requestCookie ? { Cookie: requestCookie } : {},
+    });
+
+    const csrfBody = await csrfRes.json();
+
+    if (!csrfRes.ok || !csrfBody.csrfToken) {
+      throw new Error('測試無法取得 CSRF Token');
+    }
+
+    csrfToken = csrfBody.csrfToken;
+
+    const csrfCookie = csrfRes.headers.get('set-cookie');
+
+    if (csrfCookie) {
+      requestCookie = csrfCookie.split(';')[0];
+    }
+  }
+
+  const headers = {};
+
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  if (requestCookie) {
+    headers.Cookie = requestCookie;
+  }
+
+  if (csrfToken) {
+    headers['X-CSRF-Token'] = csrfToken;
+  }
+
   const res = await fetch(base + url, {
-    method,
-    headers: {
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...(cookie ? { Cookie: cookie } : {}),
-    },
+    method: upperMethod,
+    headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+
   const setCookie = res.headers.get('set-cookie');
-  return { status: res.status, body: await res.json(), cookie: setCookie && setCookie.split(';')[0] };
+
+  return {
+    status: res.status,
+    body: await res.json(),
+    cookie: setCookie && setCookie.split(';')[0],
+  };
 }
 
 async function login(username, password) {

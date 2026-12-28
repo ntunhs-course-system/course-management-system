@@ -28,14 +28,50 @@ before(async () => {
   server = createApp().listen(0);
   await new Promise((r) => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
-  const res = await fetch(`${base}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'roomer', password: 'roomer-pass-123' }),
-  });
-  cookie = res.headers.get('set-cookie').split(';')[0];
+// 先取得 CSRF Token
+const csrfRes = await fetch(`${base}/api/auth/csrf`);
+const csrfBody = await csrfRes.json();
+
+if (!csrfRes.ok || !csrfBody.csrfToken) {
+  throw new Error('測試無法取得 CSRF Token');
+}
+
+// 保留取得 Token 時的 Session Cookie
+const csrfCookie = csrfRes.headers.get('set-cookie');
+
+if (!csrfCookie) {
+  throw new Error('測試無法取得 Session Cookie');
+}
+
+// 帶著 CSRF Token 執行登入
+const res = await fetch(`${base}/api/auth/login`, {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-CSRF-Token': csrfBody.csrfToken,
+    Cookie: csrfCookie.split(';')[0],
+  },
+  body: JSON.stringify({
+    username: 'roomer',
+    password: 'roomer-pass-123',
+  }),
 });
 
+if (!res.ok) {
+  throw new Error('測試登入失敗：' + await res.text());
+}
+
+// 登入成功後，保存新 Session Cookie
+const loginCookie = res.headers.get('set-cookie');
+
+if (!loginCookie) {
+  throw new Error('登入成功但沒有取得 Session Cookie');
+}
+
+cookie = loginCookie.split(';')[0];
+});
+  
+  // 原本的清理程式碼，完整保留
 after(() => {
   server.close();
   appDb.close();

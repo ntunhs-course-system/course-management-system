@@ -52,9 +52,19 @@ function hasSessionCookie(req) {
 
 function loginRequired(req, res, next) {
   const userId = req.session && req.session.userId;
+
   if (!userId) {
-    return sendError(res, 401, hasSessionCookie(req) ? 'SESSION_EXPIRED' : 'NOT_LOGGED_IN');
+    // 只有 CSRF Token 的匿名 Session，不代表使用者曾經登入
+    const hasAnonymousCsrfSession = Boolean(req.session?.csrfToken);
+
+    const errorCode =
+      hasSessionCookie(req) && !hasAnonymousCsrfSession
+        ? 'SESSION_EXPIRED'
+        : 'NOT_LOGGED_IN';
+
+    return sendError(res, 401, errorCode);
   }
+  
   // 角色、停用狀態每次都從資料庫重新讀，管理者停用帳號會立刻生效
   const user = findActiveUser.get(userId);
   if (!user) {
