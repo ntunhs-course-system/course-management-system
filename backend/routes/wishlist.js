@@ -9,6 +9,7 @@
  */
 const express = require('express');
 const { courseDb, appDb } = require('../db');
+const { csrfProtection } = require('../middleware/csrf');
 const { sendError } = require('../utils/errors');
 const { COURSE_ID_RE } = require('../utils/validate');
 const {
@@ -30,7 +31,7 @@ router.get('/', (req, res) => {
   res.json(getWishlistSummary(courseDb, appDb, req.user.id));
 });
 
-router.post('/', (req, res) => {
+router.post('/', csrfProtection, (req, res) => {
   const courseId = req.body && req.body.course_id;
   if (!checkCourseId(courseId, res)) return;
   const added = addToWishlist(courseDb, appDb, req.user.id, courseId);
@@ -38,12 +39,12 @@ router.post('/', (req, res) => {
 });
 
 // 「清空」必須寫在 /:courseId 前面
-router.delete('/', (req, res) => {
+router.delete('/', csrfProtection, (req, res) => {
   const removed = clearWishlist(appDb, req.user.id);
   res.json({ removed, ...getWishlistSummary(courseDb, appDb, req.user.id) });
 });
 
-router.delete('/:courseId', (req, res) => {
+router.delete('/:courseId', csrfProtection, (req, res) => {
   if (!checkCourseId(req.params.courseId, res)) return;
   const removed = removeFromWishlist(appDb, req.user.id, req.params.courseId);
   res.json({ removed, ...getWishlistSummary(courseDb, appDb, req.user.id) });
