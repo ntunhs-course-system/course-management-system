@@ -11,7 +11,11 @@ const helmet = require('helmet');
 const { loginRequired, adminOnly } = require('./middleware/auth');
 const { sendError } = require('./utils/errors');
 const { csrfProtection } = require('./middleware/csrf');
-const { apiLimiter, apiWriteLimiter ,frontendLimiter} = require('./middleware/rate-limit');
+const {
+  apiLimiter,
+  apiWriteLimiter,
+  frontendLimiter,
+} = require('./middleware/rate-limit');
 const { ValidationError, NotFoundError, AuthorizationError } = require('../database/errors');
 const { appDb } = require('./db');
 const { SqliteSessionStore } = require('./session-store');
@@ -84,7 +88,7 @@ function createApp() {
   const frontendDir = path.resolve(__dirname, '../frontend');
   app.use(express.static(frontendDir, { index: 'index.html', extensions: ['html'] }));
   // 不存在的頁面一律回到登入頁
-app.get('/{*splat}', frontendLimiter, (req, res) => res.sendFile(path.join(frontendDir, 'index.html')));
+  app.get('/{*splat}', frontendLimiter, (req, res) => res.sendFile(path.join(frontendDir, 'index.html')));
   return app;
 }
 
