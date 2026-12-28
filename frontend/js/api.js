@@ -25,16 +25,87 @@
   // 這些錯誤代表登入狀態已失效，要回到登入頁
   var LOGOUT_CODES = { NOT_LOGGED_IN: "請先登入", SESSION_EXPIRED: "登入已逾時，請重新登入", ACCOUNT_DISABLED: "帳號已被停用" };
 
+    // CSRF Token 只保存在目前頁面的記憶體中，不放進 localStorage
+  var csrfToken = null;
+  var csrfTokenPromise = null;
+
+  // 取得目前 Session 對應的 CSRF Token
+  async function getCsrfToken() {
+    if (csrfToken) return csrfToken;
+
+    // 避免多個請求同時要求 Token
+    if (!csrfTokenPromise) {
+      csrfTokenPromise = (async function () {
+        var controller = new AbortController();
+        var timer = setTimeout(function () {
+          controller.abort();
+        }, TIMEOUT_MS);
+
+        try {
+          var response = await fetch("/api/auth/csrf", {
+            method: "GET",
+            headers: { Accept: "application/json" },
+            credentials: "same-origin",
+            signal: controller.signal
+          });
+
+          var text = await response.text();
+          var data = text ? JSON.parse(text) : {};
+
+          if (!response.ok || !data.csrfToken) {
+            var err = (data && data.error) || {};
+            throw new ApiError(
+              err.code || "CSRF_TOKEN_ERROR",
+              err.message || "無法取得 CSRF 驗證碼",
+              response.status
+            );
+          }
+
+          csrfToken = data.csrfToken;
+          return csrfToken;
+        } catch (e) {
+          if (e instanceof ApiError) throw e;
+
+          if (e.name === "AbortError") {
+            throw new ApiError("TIMEOUT", "取得驗證碼逾時，請稍後再試", 0);
+          }
+
+          throw new ApiError(
+            "CSRF_TOKEN_ERROR",
+            "無法取得 CSRF 驗證碼，請重新整理頁面",
+            0
+          );
+        } finally {
+          clearTimeout(timer);
+        }
+      })().finally(function () {
+        csrfTokenPromise = null;
+      });
+    }
+
+    return csrfTokenPromise;
+  }
   function isLoginPage() {
     return location.pathname === "/" || /index(\.html)?$/i.test(location.pathname);
   }
 
-  /** 發送請求並解析 JSON；method 預設 GET，body 會自動轉成 JSON */
+  /** 發送請求並解析 JSON；修改資料時自動附加 CSRF Token */
   async function request(path, options) {
     options = options || {};
+
+    var method = String(options.method || "GET").toUpperCase();
     var controller = new AbortController();
-    var timer = setTimeout(function () { controller.abort(); }, TIMEOUT_MS);
-    var init = { method: options.method || "GET", headers: { Accept: "application/json" }, signal: controller.signal };
+    var timer = setTimeout(function () {
+      controller.abort();
+    }, TIMEOUT_MS);
+
+    var init = {
+      method: method,
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+      signal: controller.signal
+    };
+
     if (options.body !== undefined) {
       init.headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(options.body);
@@ -42,13 +113,28 @@
 
     var response;
     var data;
+
     try {
+      // GET、HEAD、OPTIONS 不需要 CSRF Token
+      if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+        init.headers["X-CSRF-Token"] = await getCsrfToken();
+      }
+
       response = await fetch("/api" + path, init);
       var text = await response.text();
       data = text ? JSON.parse(text) : {};
     } catch (e) {
-      if (e.name === "AbortError") throw new ApiError("TIMEOUT", "請求逾時，請稍後再試", 0);
-      throw new ApiError("NETWORK_ERROR", "無法連線到伺服器，請確認後端已啟動（npm start）", 0);
+      if (e instanceof ApiError) throw e;
+
+      if (e.name === "AbortError") {
+        throw new ApiError("TIMEOUT", "請求逾時，請稍後再試", 0);
+      }
+
+      throw new ApiError(
+        "NETWORK_ERROR",
+        "無法連線到伺服器，請確認後端已啟動（npm start）",
+        0
+      );
     } finally {
       clearTimeout(timer);
     }
@@ -57,17 +143,40 @@
       var err = (data && data.error) || {};
       var code = err.code || "INTERNAL_ERROR";
       var extra = Object.assign({}, err);
+
       delete extra.code;
       delete extra.message;
+
+      // Token 失效時清除快取，下次請求重新取得
+      if (code === "CSRF_INVALID") {
+        csrfToken = null;
+      }
+
       if (response.status === 401 && LOGOUT_CODES[code] && !isLoginPage()) {
-        // 帶著原因回到登入頁，登入頁會顯示提示
         location.href = "index.html?reason=" + encodeURIComponent(code);
       }
-      throw new ApiError(code, err.message || "請求失敗（" + response.status + "）", response.status, extra);
+
+      throw new ApiError(
+        code,
+        err.message || "請求失敗（" + response.status + "）",
+        response.status,
+        extra
+      );
     }
+
+    // 登入、登出、修改密碼會更換或銷毀 Session，
+    // 舊 Token 不再適用，下次修改資料時會重新取得
+    if (
+      (path === "/auth/login" && method === "POST") ||
+      (path === "/auth/logout" && method === "POST") ||
+      (path === "/auth/password" && method === "PUT")
+    ) {
+      csrfToken = null;
+    }
+
     return data;
   }
-
+  
   /** 物件轉 query string，空值不帶 */
   function query(params) {
     var qs = new URLSearchParams();
