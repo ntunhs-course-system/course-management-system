@@ -25,13 +25,13 @@ function checkId(req, res, next) {
   next();
 }
 
-router.post('/', csrfProtection, (req, res) => {
+router.post('/import', csrfProtection, (req, res) => {
   const rows = req.body && req.body.rows;
   const dryRun = req.query.dry_run === '1' || req.query.dry_run === 'true';
   res.json(adminImportCourses(courseDb, appDb, rows, req.user.id, { dryRun }));
 });
 
-router.post('/import', csrfProtection, (req, res) => {
+router.post('/', csrfProtection, (req, res) => {
   res.status(201).json(adminCreateCourse(courseDb, appDb, req.body, req.user.id));
 });
 
