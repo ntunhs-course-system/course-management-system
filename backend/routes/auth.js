@@ -15,7 +15,11 @@ const {
   BCRYPT_ROUNDS, MAX_USERNAME_LENGTH,
 } = require('../middleware/auth');
 const { sendError } = require('../utils/errors');
-const { issueCsrfToken } = require('../middleware/csrf');
+const {
+  issueCsrfToken,
+  csrfProtection,
+} = require('../middleware/csrf');
+
 const router = express.Router();
 // 取得 CSRF Token，供前端發送修改資料的請求時使用
 router.get('/csrf', issueCsrfToken);
@@ -72,7 +76,7 @@ function validateLoginBody(req, res, next) {
   next();
 }
 
-router.post('/login', validateLoginBody, loginIpLimiter, loginLimiter, async (req, res, next) => {
+router.post('/login', csrfProtection, validateLoginBody, loginIpLimiter, loginLimiter, async (req, res, next) => {
   try {
     const row = findUserByName.get(req.body.username.trim());
     const ok = await bcrypt.compare(req.body.password, row ? row.password_hash : DUMMY_HASH);
@@ -91,7 +95,7 @@ router.post('/login', validateLoginBody, loginIpLimiter, loginLimiter, async (re
   }
 });
 
-router.post('/logout', (req, res, next) => {
+router.post('/logout', csrfProtection, (req, res, next) => {
   req.session.destroy((err) => {
     if (err) return next(err);
     res.clearCookie('sid');
@@ -134,7 +138,7 @@ const deleteOtherSessions = appDb.prepare(
 );
 
 // 只能改自己的密碼：改誰一律看登入的人（req.user.id），不看 body
-router.put('/password', loginRequired, validatePasswordBody, changePasswordLimiter, async (req, res, next) => {
+router.put('/password', csrfProtection, loginRequired, validatePasswordBody, changePasswordLimiter, async (req, res, next) => {
   try {
     const userId = req.user.id;
     const { password_hash: oldHash } = getPasswordHash.get(userId);
@@ -161,7 +165,7 @@ router.put('/password', loginRequired, validatePasswordBody, changePasswordLimit
 const updateEmail = appDb.prepare('UPDATE users SET email = ? WHERE id = ?');
 
 // 學生與管理者都只能改自己的電子郵件；姓名、系所由管理者維護
-router.put('/profile', loginRequired, (req, res) => {
+router.put('/profile', csrfProtection, loginRequired, (req, res) => {
   const { email } = req.body || {};
   if (typeof email !== 'string') return sendError(res, 400, 'VALIDATION_ERROR', '請提供 email');
   const value = email.trim();

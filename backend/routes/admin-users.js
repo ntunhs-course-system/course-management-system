@@ -6,6 +6,7 @@
  *   POST  /:id/reset-password    重設密碼（對方下次登入必須先改密碼）
  */
 const express = require('express');
+const { csrfProtection } = require('../middleware/csrf');
 const { appDb } = require('../db');
 const {
   hashPassword, checkNewPassword, toUser, USER_COLUMNS, MAX_USERNAME_LENGTH,
@@ -93,7 +94,7 @@ router.get('/', (req, res) => {
   res.json({ total, page: paging.page, page_size: paging.pageSize, items });
 });
 
-router.post('/', async (req, res, next) => {
+router.post('/', csrfProtection, async (req, res, next) => {
   try {
     const body = req.body || {};
     const name = typeof body.username === 'string' ? body.username.trim() : '';
@@ -119,7 +120,7 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-router.patch('/:id', loadTarget, (req, res) => {
+router.patch('/:id', csrfProtection, loadTarget, (req, res) => {
   const body = req.body || {};
   const changes = readProfile(body);
   if (typeof changes === 'string') return sendError(res, 400, 'VALIDATION_ERROR', changes);
@@ -148,7 +149,7 @@ router.patch('/:id', loadTarget, (req, res) => {
   res.json(toUser(findUser.get(req.target.id)));
 });
 
-router.post('/:id/reset-password', loadTarget, async (req, res, next) => {
+router.post('/:id/reset-password', csrfProtection, loadTarget, async (req, res, next) => {
   try {
     // 自己的密碼請用 PUT /api/auth/password（需要輸入目前的密碼）
     if (req.target.id === req.user.id) return sendError(res, 400, 'CANNOT_MODIFY_SELF');
