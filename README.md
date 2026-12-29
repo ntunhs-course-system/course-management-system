@@ -28,18 +28,20 @@
 
 ```bash
 cd backend
+cp .env.example .env      # Windows cmd：copy .env.example .env
+```
+
+用文字編輯器打開 `backend/.env`，填入 `ADMIN_PASSWORD`（管理者 `admin`）與 `STUDENT_PASSWORD`（學生 `student`）。
+密碼 8 字以上，需含英文與數字。程式碼與 GitHub 上都沒有預設密碼，`.env` 不會上傳。
+
+```bash
 npm install
 npm start
 ```
 
-開啟瀏覽器：**http://localhost:3000**
+開啟瀏覽器：**http://localhost:3000**，用剛才設定的帳號與密碼登入。
 
-第一次啟動會自動建立示範帳號：
-
-| 帳號 | 密碼 | 身分 |
-|---|---|---|
-| `student` | `Student1234` | 學生 |
-| `admin` | `Admin1234` | 管理者 |
+第一次啟動且沒有任何帳號時，會依 `.env` 建立這兩個帳號；之後修改 `.env` 的密碼不會改掉已建立的帳號（要重置請見下方）。
 
 > 一定要從 `http://localhost:3000` 開啟，不要直接雙擊 HTML 檔（登入 cookie 與 `/api` 都會失敗）。
 
